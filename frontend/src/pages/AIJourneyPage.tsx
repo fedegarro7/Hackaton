@@ -37,31 +37,31 @@ const colorMap: Record<string, string> = {
   purple: 'border-purple-500 bg-purple-50',
 };
 
+import PageContainer from '../components/shared/PageContainer';
+
 export default function AIJourneyPage() {
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-4xl mx-auto">
-        <h2 className="text-2xl font-bold text-purple-700 mb-2" data-testid="ai-journey-title">
-          AI Journey
-        </h2>
-        <p className="text-gray-500 mb-8">Evidencia del uso de IA en cada etapa del SDLC — Equipo WorGenAIs · Hackathon GenAI 2026</p>
-        <div className="space-y-6">
-          {sections.map(section => (
-            <div key={section.title} className={`border-l-4 rounded-xl p-6 ${colorMap[section.color]}`}>
-              <h3 className="text-lg font-bold text-gray-800">{section.title}</h3>
-              <p className="text-sm font-medium text-gray-500 mb-2">{section.subtitle}</p>
-              <p className="text-gray-700 mb-3">{section.description}</p>
-              <ul className="space-y-1">
-                {section.evidence.map(item => (
-                  <li key={item} className="text-sm text-gray-600 flex items-center gap-2">
-                    <span className="text-green-500">✓</span> {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+    <PageContainer>
+      <h2 className="text-2xl font-bold text-purple-700 mb-2" data-testid="ai-journey-title">
+        AI Journey
+      </h2>
+      <p className="text-gray-500 mb-8">Evidencia del uso de IA en cada etapa del SDLC — Equipo WorGenAIs · Hackathon GenAI 2026</p>
+      <div className="space-y-6">
+        {sections.map(section => (
+          <div key={section.title} className={`border-l-4 rounded-xl p-6 ${colorMap[section.color]}`}>
+            <h3 className="text-lg font-bold text-gray-800">{section.title}</h3>
+            <p className="text-sm font-medium text-gray-600 mb-2">{section.subtitle}</p>
+            <p className="text-gray-700 mb-3">{section.description}</p>
+            <ul className="space-y-1">
+              {section.evidence.map(item => (
+                <li key={item} className="text-sm text-gray-600 flex items-center gap-2">
+                  <span className="text-green-500" aria-hidden="true">✓</span> {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
-    </div>
+    </PageContainer>
   );
 }

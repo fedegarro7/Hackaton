@@ -5,14 +5,17 @@ import TalentPage from './pages/TalentPage';
 import PositionsPage from './pages/PositionsPage';
 import MatchPage from './pages/MatchPage';
 import AIJourneyPage from './pages/AIJourneyPage';
+import AppLayout from './components/layout/AppLayout';
+import ErrorBoundary from './components/shared/ErrorBoundary';
 import { getToken } from './services/api';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
-  return getToken() ? <>{children}</> : <Navigate to="/login" replace />;
+  return getToken() ? <AppLayout>{children}</AppLayout> : <Navigate to="/login" replace />;
 }
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
@@ -24,5 +27,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }
