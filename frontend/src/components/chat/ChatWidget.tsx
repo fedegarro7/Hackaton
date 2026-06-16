@@ -1,0 +1,213 @@
+import { useState, useRef, useEffect, type FormEvent } from 'react';
+import api from '../../services/api';
+import type { Talent } from '../../types';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
+import Icon from '../shared/Icon';
+
+interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  results?: Talent[];
+}
+
+const WELCOME: Message = {
+  id: 'welcome',
+  role: 'assistant',
+  text: '¡Hola! Soy tu asistente de talento. Podés preguntarme cosas como "¿quién sabe React senior?" o "necesito un backend lead con Python".',
+};
+
+export default function ChatWidget() {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [messages, setMessages] = useState<Message[]>([WELCOME]);
+  const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const trapRef = useFocusTrap(open);
+  useEscapeKey(open, () => setOpen(false));
+
+  useEffect(() => {
+    if (open) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      inputRef.current?.focus();
+    }
+  }, [messages, open]);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const text = query.trim();
+    if (!text || loading) return;
+
+    const userMsg: Message = { id: crypto.randomUUID(), role: 'user', text };
+    setMessages(prev => [...prev, userMsg]);
+    setQuery('');
+    setLoading(true);
+
+    try {
+      const { data } = await api.post<Talent[]>('/api/search/conversational', { query: text });
+      const assistantMsg: Message = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        text:
+          data.length > 0
+            ? `Encontré ${data.length} talento${data.length !== 1 ? 's' : ''} que coinciden:`
+            : 'No encontré talentos que coincidan con tu búsqueda. Intentá con otros términos.',
+        results: data.length > 0 ? data : undefined,
+      };
+      setMessages(prev => [...prev, assistantMsg]);
+    } catch {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          text: 'Hubo un error al procesar tu consulta. Intentá de nuevo en unos momentos.',
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <>
+      {/* Chat panel */}
+      {open && (
+        <div
+          ref={trapRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Chat del asistente de talento"
+          className="fixed bottom-20 right-4 z-40 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden max-h-[70vh]"
+        >
+          {/* Chat header */}
+          <div className="flex items-center justify-between px-4 py-3 bg-blue-600 text-white flex-shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" aria-hidden="true" />
+              <span className="font-semibold text-sm">Asistente de Talento</span>
+            </div>
+            <button
+              onClick={() => setOpen(false)}
+              aria-label="Cerrar chat"
+              className="p-1 rounded hover:bg-blue-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-300"
+            >
+              <Icon name="x" className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Messages area */}
+          <div
+            className="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-50"
+            aria-live="polite"
+            aria-atomic="false"
+          >
+            {messages.map(msg => (
+              <div
+                key={msg.id}
+                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={[
+                    'max-w-[85%] rounded-2xl px-3 py-2 text-sm',
+                    msg.role === 'user'
+                      ? 'bg-blue-600 text-white rounded-br-sm'
+                      : 'bg-white text-gray-800 shadow-sm border border-gray-100 rounded-bl-sm',
+                  ].join(' ')}
+                >
+                  <p>{msg.text}</p>
+                  {msg.results && (
+                    <ul className="mt-2 space-y-1" aria-label="Resultados de búsqueda">
+                      {msg.results.slice(0, 5).map(t => (
+                        <li
+                          key={t.id}
+                          className="text-xs bg-blue-50 border border-blue-100 rounded-lg px-2 py-1.5"
+                        >
+                          <span className="font-semibold text-blue-700">{t.name}</span>
+                          {t.seniority && (
+                            <span className="text-gray-600"> · {t.seniority}</span>
+                          )}
+                          {t.skills.length > 0 && (
+                            <>
+                              <br />
+                              <span className="text-gray-500">
+                                {t.skills.slice(0, 3).map(s => s.name).join(', ')}
+                              </span>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                      {msg.results.length > 5 && (
+                        <li className="text-xs text-gray-500 text-center py-1">
+                          +{msg.results.length - 5} más
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {/* Typing indicator */}
+            {loading && (
+              <div className="flex justify-start" role="status" aria-label="El asistente está escribiendo">
+                <div className="bg-white border border-gray-100 shadow-sm rounded-2xl rounded-bl-sm px-4 py-3">
+                  <div className="flex gap-1 items-center" aria-hidden="true">
+                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </div>
+                </div>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Input area */}
+          <form
+            onSubmit={handleSubmit}
+            className="flex gap-2 p-3 border-t border-gray-100 bg-white flex-shrink-0"
+          >
+            <label htmlFor="chat-input" className="sr-only">Consulta al asistente</label>
+            <input
+              id="chat-input"
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="¿Quién sabe React senior?"
+              disabled={loading}
+              className="flex-1 text-sm border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+            />
+            <button
+              type="submit"
+              disabled={loading || !query.trim()}
+              aria-label="Enviar mensaje"
+              className="p-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <Icon name="send" className="w-4 h-4" />
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Floating action button */}
+      <button
+        onClick={() => setOpen(prev => !prev)}
+        aria-label={open ? 'Cerrar asistente' : 'Abrir asistente de talento'}
+        aria-expanded={open}
+        className={[
+          'fixed bottom-4 right-4 z-40 w-14 h-14 rounded-full shadow-lg',
+          'flex items-center justify-center text-white',
+          'transition-all duration-200 hover:scale-110',
+          'focus:outline-none focus:ring-4 focus:ring-blue-300',
+          open ? 'bg-gray-700 hover:bg-gray-800' : 'bg-blue-600 hover:bg-blue-700',
+        ].join(' ')}
+      >
+        <Icon name={open ? 'x' : 'chat'} className="w-6 h-6" />
+      </button>
+    </>
+  );
+}
