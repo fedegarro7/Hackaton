@@ -4,10 +4,10 @@
 // US13: Interpretación de posición en lenguaje natural (IA)
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Building2, X, Pencil, AlertTriangle } from 'lucide-react';
+import { Plus, Building2, X, Pencil, AlertTriangle, Sparkles, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { type Position, type PositionStatus } from '../data/talentDesignData';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
-import { fetchPositions, createPosition, updatePosition } from '../services/position.service';
+import { fetchPositions, createPosition, updatePosition, analyzePositionDescription } from '../services/position.service';
 
 export default function PositionsPage() {
   const navigate = useNavigate();
@@ -122,6 +122,29 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  // AI assist state
+  const [aiOpen, setAiOpen] = useState(true);
+  const [aiText, setAiText] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [aiApplied, setAiApplied] = useState(false);
+
+  const handleAnalyze = async () => {
+    if (!aiText.trim()) return;
+    setAnalyzing(true);
+    try {
+      const result = await analyzePositionDescription(aiText);
+      if (result.title) setTitle(result.title);
+      if (result.summary) setDescription(result.summary);
+      if (result.skills.length) setSkills(result.skills);
+      setAiApplied(true);
+      setAiOpen(false);
+    } catch {
+      setError('Error al analizar con IA. Intentá de nuevo.');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
   const addSkill = () => {
     const s = skillInput.trim();
     if (s && !skills.includes(s)) { setSkills([...skills, s]); setSkillInput(''); }
@@ -146,7 +169,7 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div>
             <h2 className="text-base font-semibold text-gray-900">Nueva posición</h2>
-            <p className="text-xs text-gray-500 mt-0.5">Definí el rol y las skills requeridas</p>
+            <p className="text-xs text-gray-500 mt-0.5">Definí el rol o describilo con IA</p>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition">
             <X size={16} className="text-gray-500" />
@@ -154,6 +177,46 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+          {/* AI Assist section */}
+          <div className="rounded-xl border border-violet-200 bg-violet-50/50 overflow-hidden">
+            <button
+              onClick={() => setAiOpen(o => !o)}
+              className="w-full flex items-center justify-between px-4 py-3 text-left"
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles size={14} className="text-violet-500" />
+                <span className="text-sm font-medium text-violet-800">
+                  {aiApplied ? '✓ Posición analizada con IA' : 'Describir en lenguaje natural (IA)'}
+                </span>
+              </div>
+              {aiOpen ? <ChevronUp size={14} className="text-violet-400" /> : <ChevronDown size={14} className="text-violet-400" />}
+            </button>
+
+            {aiOpen && (
+              <div className="px-4 pb-4 space-y-3 border-t border-violet-100">
+                <p className="text-xs text-violet-600 mt-3">
+                  Describí la posición en lenguaje natural y la IA extraerá el título, skills y descripción automáticamente.
+                </p>
+                <textarea
+                  value={aiText}
+                  onChange={e => setAiText(e.target.value)}
+                  rows={3}
+                  placeholder='Ej: "Necesito un senior de React con experiencia en AWS para liderar el frontend de nuestra plataforma SaaS..."'
+                  className="w-full px-3 py-2.5 rounded-xl border border-violet-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition resize-none"
+                />
+                <button
+                  onClick={handleAnalyze}
+                  disabled={analyzing || !aiText.trim()}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-60 transition"
+                  style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+                >
+                  {analyzing ? <><Loader2 size={13} className="animate-spin" /> Analizando...</> : <><Sparkles size={13} /> Analizar con IA</>}
+                </button>
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Título del rol</label>
             <input value={title} onChange={e => setTitle(e.target.value)}

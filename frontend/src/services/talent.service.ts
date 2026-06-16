@@ -64,6 +64,14 @@ export async function fetchTalents(params?: {
   return data.data.map(toFront);
 }
 
+export async function ingestTalentFromText(text: string): Promise<{
+  name?: string; email?: string; role?: string;
+  seniority?: string; skills?: { name: string; level: string }[]; summary?: string;
+}> {
+  const { data } = await api.post('/api/talents/ingest', { text });
+  return data;
+}
+
 export async function createTalent(form: {
   name: string; email: string; role: string;
   seniority: Seniority; origin: Origin; source?: ExternalSource;

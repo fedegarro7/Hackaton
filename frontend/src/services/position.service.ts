@@ -45,6 +45,20 @@ const statusToBack: Record<PositionStatus, BackendPosition['status']> = {
   Abierta: 'open', 'En proceso': 'in-progress', Cubierta: 'covered',
 };
 
+export async function analyzePositionDescription(description: string): Promise<{
+  title: string; skills: string[]; summary: string; seniority: string;
+}> {
+  const { data } = await api.post<{ title: string; skills: { name: string }[]; summary: string; seniority: string }>(
+    '/api/positions/analyze', { description }
+  );
+  return {
+    title: data.title ?? '',
+    skills: (data.skills ?? []).map(s => s.name),
+    summary: data.summary ?? '',
+    seniority: data.seniority ?? '',
+  };
+}
+
 export async function updatePosition(id: string, form: {
   title: string; description: string; requiredSkills: string[]; status: PositionStatus;
 }): Promise<Position> {
