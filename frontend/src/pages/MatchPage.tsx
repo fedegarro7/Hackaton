@@ -1,36 +1,69 @@
 // US10: Ejecutar match de IA para una posición
 // US11: Ver score, justificación, skills faltantes y riesgos por candidato
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Sparkles, Loader2, Building2, GraduationCap, AlertTriangle,
 } from 'lucide-react';
-import {
-  POSITIONS_DATA, MATCH_DATA, TALENT_DATA,
-  type CandidateMatch,
-} from '../data/talentDesignData';
+import { type CandidateMatch, type Position } from '../data/talentDesignData';
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, PositionStatusBadge,
 } from '../components/talent/DesignUI';
+import { fetchPositions } from '../services/position.service';
+import { runMatch } from '../services/match.service';
 
 export default function MatchPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const position = POSITIONS_DATA.find((p) => p.id === id) ?? POSITIONS_DATA[0];
 
+  const [position, setPosition] = useState<Position | null>(null);
+  const [loadingPosition, setLoadingPosition] = useState(true);
   const [searching, setSearching] = useState(false);
   const [matches, setMatches] = useState<CandidateMatch[]>([]);
   const [searched, setSearched] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSearch = () => {
+  useEffect(() => {
+    fetchPositions()
+      .then(positions => setPosition(positions.find(p => p.id === id) ?? null))
+      .finally(() => setLoadingPosition(false));
+  }, [id]);
+
+  const handleSearch = async () => {
+    if (!id) return;
     setSearching(true);
     setMatches([]);
-    setTimeout(() => {
-      setMatches(MATCH_DATA);
-      setSearching(false);
+    setSearched(false);
+    setError('');
+    try {
+      const results = await runMatch(id);
+      setMatches(results);
       setSearched(true);
-    }, 2200);
+    } catch {
+      setError('Error al ejecutar el match. Verificá que el backend esté corriendo.');
+    } finally {
+      setSearching(false);
+    }
   };
+
+  if (loadingPosition) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <Loader2 size={24} className="animate-spin text-violet-400" />
+      </div>
+    );
+  }
+
+  if (!position) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-gray-400">
+        <p className="text-sm">Posición no encontrada.</p>
+        <button onClick={() => navigate('/positions')} className="text-violet-600 text-sm hover:underline">
+          Volver a Posiciones
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -44,7 +77,6 @@ export default function MatchPage() {
           Volver a Posiciones
         </button>
 
-        {/* Hidden page title anchor for tests */}
         <h1 className="sr-only" data-testid="match-page-title">AI Matching</h1>
 
         {/* Position header card */}
@@ -58,7 +90,7 @@ export default function MatchPage() {
               <div className="flex items-center gap-4 text-sm text-gray-500">
                 <span className="flex items-center gap-1.5">
                   <Building2 size={13} />
-                  {position.area}
+                  {position.area || 'Sin área'}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <GraduationCap size={13} />
@@ -96,7 +128,7 @@ export default function MatchPage() {
             {searching ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                Analizando candidatos...
+                Analizando candidatos con IA...
               </>
             ) : (
               <>
@@ -106,9 +138,12 @@ export default function MatchPage() {
             )}
           </button>
           {searching && (
-            <p className="text-xs text-gray-400 mt-2.5 ml-1">
-              Evaluando skills, seniority y disponibilidad de {TALENT_DATA.length} profesionales del pool...
+            <p className="text-xs text-gray-400 mt-2.5 ml-1 animate-pulse">
+              grok-4.3 vía Azure AI Foundry está evaluando el pool de talento disponible...
             </p>
+          )}
+          {error && (
+            <p className="text-xs text-red-500 mt-2 ml-1">{error}</p>
           )}
         </div>
 
@@ -118,7 +153,7 @@ export default function MatchPage() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-gray-900">Candidatos recomendados</h2>
               <span className="text-xs text-gray-500">
-                {matches.length} resultados · ordenados por score
+                {matches.length} resultado{matches.length !== 1 ? 's' : ''} · ordenados por score IA
               </span>
             </div>
             <div className="space-y-4">
@@ -126,6 +161,13 @@ export default function MatchPage() {
                 <CandidateMatchCard key={match.talent.id} match={match} rank={i + 1} />
               ))}
             </div>
+          </div>
+        )}
+
+        {searched && matches.length === 0 && (
+          <div className="text-center py-16 text-gray-400">
+            <p className="text-sm font-medium">No hay candidatos disponibles en el pool.</p>
+            <p className="text-xs mt-1">Agregá talentos con estado "Disponible" para ejecutar el match.</p>
           </div>
         )}
 

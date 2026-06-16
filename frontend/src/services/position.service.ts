@@ -40,3 +40,20 @@ export async function createPosition(form: {
   const { data } = await api.post<BackendPosition>('/api/positions', payload);
   return toFront(data);
 }
+
+const statusToBack: Record<PositionStatus, BackendPosition['status']> = {
+  Abierta: 'open', 'En proceso': 'in-progress', Cubierta: 'covered',
+};
+
+export async function updatePosition(id: string, form: {
+  title: string; description: string; requiredSkills: string[]; status: PositionStatus;
+}): Promise<Position> {
+  const payload = {
+    title: form.title,
+    description: form.description,
+    requiredSkills: form.requiredSkills.map(s => ({ name: s, level: 'intermediate' })),
+    status: statusToBack[form.status],
+  };
+  const { data } = await api.put<BackendPosition>(`/api/positions/${id}`, payload);
+  return toFront(data);
+}
