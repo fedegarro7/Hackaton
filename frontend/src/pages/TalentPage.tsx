@@ -14,7 +14,7 @@ import {
   type ExternalSource,
 } from '../data/talentDesignData';
 import {
-  Avatar, StatusBadge, OriginBadge, SkillChip, SelectFilter, InputField,
+  Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, SelectFilter, InputField,
 } from '../components/talent/DesignUI';
 import { fetchTalents, createTalent } from '../services/talent.service';
 
@@ -22,27 +22,44 @@ export default function TalentPage() {
   const [talents, setTalents] = useState<TalentProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterSkill, setFilterSkill] = useState('Todas');
-  const [filterSeniority, setFilterSeniority] = useState('Todos');
-  const [filterOrigin, setFilterOrigin] = useState('Todos');
+  const [filterSkills, setFilterSkills] = useState<string[]>([]);
+  const [filterSeniorities, setFilterSeniorities] = useState<string[]>([]);
+  const [filterOrigins, setFilterOrigins] = useState<string[]>([]);
+  const [filterStatus, setFilterStatus] = useState('');
   const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
-    fetchTalents().then(setTalents).finally(() => setLoading(false));
-  }, []);
+    setLoading(true);
+    // Pasar filtros de valor único al backend; multi-select se aplica en cliente
+    fetchTalents({
+      q: search || undefined,
+      origin: filterOrigins.length === 1 ? filterOrigins[0] : undefined,
+      status: filterStatus || undefined,
+    }).then(setTalents).finally(() => setLoading(false));
+  }, [search, filterOrigins, filterStatus]);
 
-  const skillOptions = ['Todas', 'React', 'Angular', '.NET', 'Python', 'AWS', 'SQL', 'TypeScript', 'Docker'];
-  const seniorityOptions = ['Todos', 'Junior', 'Semi-Senior', 'Senior', 'Tech Lead'];
-  const originOptions = ['Todos', 'Interno', 'Externo'];
+  const hasFilters = search !== '' || filterSkills.length > 0 || filterSeniorities.length > 0 || filterOrigins.length > 0 || filterStatus !== '';
+
+  const clearFilters = () => {
+    setSearch('');
+    setFilterSkills([]);
+    setFilterSeniorities([]);
+    setFilterOrigins([]);
+    setFilterStatus('');
+  };
+
+  const skillOptions = ['React', 'Angular', '.NET', 'Python', 'AWS', 'SQL', 'TypeScript', 'Docker'];
+  const seniorityOptions = ['Junior', 'Semi-Senior', 'Senior', 'Tech Lead'];
+  const originOptions = ['Interno', 'Externo'];
 
   const filtered = talents.filter((t) => {
-    const matchSearch =
-      t.name.toLowerCase().includes(search.toLowerCase()) ||
-      t.role.toLowerCase().includes(search.toLowerCase());
-    const matchSkill = filterSkill === 'Todas' || t.skills.some((s) => s.name === filterSkill);
-    const matchSeniority = filterSeniority === 'Todos' || t.seniority === filterSeniority;
-    const matchOrigin = filterOrigin === 'Todos' || t.origin === filterOrigin;
-    return matchSearch && matchSkill && matchSeniority && matchOrigin;
+    // search, origin (1 valor) y status ya vienen filtrados del backend
+    // cliente filtra multi-select de skills y seniority
+    const matchSkill = filterSkills.length === 0 || t.skills.some((s) => filterSkills.includes(s.name));
+    const matchSeniority = filterSeniorities.length === 0 || filterSeniorities.includes(t.seniority);
+    // si hay múltiples orígenes seleccionados, filtrar en cliente
+    const matchOrigin = filterOrigins.length <= 1 || filterOrigins.includes(t.origin);
+    return matchSkill && matchSeniority && matchOrigin;
   });
 
   return (
@@ -79,9 +96,20 @@ export default function TalentPage() {
               className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
             />
           </div>
-          <SelectFilter value={filterSkill} onChange={setFilterSkill} options={skillOptions} />
-          <SelectFilter value={filterSeniority} onChange={setFilterSeniority} options={seniorityOptions} />
-          <SelectFilter value={filterOrigin} onChange={setFilterOrigin} options={originOptions} />
+          <MultiSelectFilter selected={filterSkills} onChange={setFilterSkills} options={skillOptions} placeholder="Skills" />
+          <MultiSelectFilter selected={filterSeniorities} onChange={setFilterSeniorities} options={seniorityOptions} placeholder="Seniority" />
+          <MultiSelectFilter selected={filterOrigins} onChange={setFilterOrigins} options={originOptions} placeholder="Origen" />
+          <SelectFilter value={filterStatus} onChange={setFilterStatus} options={['Disponible', 'Asignado', 'Inactivo']} placeholder="Estado" testId="filter-status" />
+          {hasFilters && (
+            <button
+              onClick={clearFilters}
+              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-500 hover:border-gray-300 hover:text-gray-700 bg-white transition whitespace-nowrap"
+              data-testid="clear-filters"
+            >
+              <X size={13} />
+              Limpiar
+            </button>
+          )}
         </div>
 
         {/* Stats strip */}
