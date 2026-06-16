@@ -3,18 +3,343 @@
 // US04: Filtrar pool por skill, seniority, origen, disponibilidad
 // US12: Ingesta de talento desde CV/LinkedIn (IA)
 // US14: Búsqueda conversacional (IA)
-import PageContainer from '../components/shared/PageContainer';
+import { useState } from 'react';
+import { Users, Search, Plus, X, ChevronDown, CheckCircle2 } from 'lucide-react';
+import {
+  TALENT_DATA,
+  type TalentProfile,
+  type Skill,
+  type SkillLevel,
+  type Seniority,
+  type Origin,
+  type ExternalSource,
+} from '../data/talentDesignData';
+import {
+  Avatar, StatusBadge, OriginBadge, SkillChip, SelectFilter, InputField,
+} from '../components/talent/DesignUI';
 
 export default function TalentPage() {
+  const [search, setSearch] = useState('');
+  const [filterSkill, setFilterSkill] = useState('Todas');
+  const [filterSeniority, setFilterSeniority] = useState('Todos');
+  const [filterOrigin, setFilterOrigin] = useState('Todos');
+  const [panelOpen, setPanelOpen] = useState(false);
+
+  const skillOptions = ['Todas', 'React', 'Angular', '.NET', 'Python', 'AWS', 'SQL', 'TypeScript', 'Docker'];
+  const seniorityOptions = ['Todos', 'Junior', 'Semi-Senior', 'Senior', 'Tech Lead'];
+  const originOptions = ['Todos', 'Interno', 'Externo'];
+
+  const filtered = TALENT_DATA.filter((t) => {
+    const matchSearch =
+      t.name.toLowerCase().includes(search.toLowerCase()) ||
+      t.role.toLowerCase().includes(search.toLowerCase());
+    const matchSkill = filterSkill === 'Todas' || t.skills.some((s) => s.name === filterSkill);
+    const matchSeniority = filterSeniority === 'Todos' || t.seniority === filterSeniority;
+    const matchOrigin = filterOrigin === 'Todos' || t.origin === filterOrigin;
+    return matchSearch && matchSkill && matchSeniority && matchOrigin;
+  });
+
   return (
-    <PageContainer>
-      <h2 className="text-2xl font-bold text-gray-800 mb-4" data-testid="talent-page-title">
-        Pool de Talento
-      </h2>
-      <p className="text-gray-500">
-        Implementar: lista con filtros, formulario de creación, edición, cambio de estado,
-        ingesta por IA y búsqueda conversacional.
-      </p>
-    </PageContainer>
+    <div className="flex-1 overflow-y-auto">
+      <div className="p-6 sm:p-8 max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-semibold text-gray-900" data-testid="talent-page-title">
+              Talento
+            </h1>
+            <p className="text-sm text-gray-500 mt-0.5">
+              {TALENT_DATA.length} profesionales registrados
+            </p>
+          </div>
+          <button
+            onClick={() => setPanelOpen(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition-all"
+            style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+          >
+            <Plus size={16} />
+            Agregar talento
+          </button>
+        </div>
+
+        {/* Filters */}
+        <div className="flex gap-3 mb-6 flex-wrap">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por nombre o rol..."
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
+            />
+          </div>
+          <SelectFilter value={filterSkill} onChange={setFilterSkill} options={skillOptions} />
+          <SelectFilter value={filterSeniority} onChange={setFilterSeniority} options={seniorityOptions} />
+          <SelectFilter value={filterOrigin} onChange={setFilterOrigin} options={originOptions} />
+        </div>
+
+        {/* Stats strip */}
+        <div className="grid grid-cols-3 gap-4 mb-6">
+          {[
+            { label: 'Disponibles', value: TALENT_DATA.filter((t) => t.status === 'Disponible').length, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+            { label: 'Asignados', value: TALENT_DATA.filter((t) => t.status === 'Asignado').length, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Externos', value: TALENT_DATA.filter((t) => t.origin === 'Externo').length, color: 'text-purple-600', bg: 'bg-purple-50' },
+          ].map((s) => (
+            <div key={s.label} className={`${s.bg} rounded-xl p-4 border border-white`}>
+              <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
+              <p className="text-xs text-gray-500 mt-0.5">{s.label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filtered.map((talent) => (
+            <TalentCard key={talent.id} talent={talent} />
+          ))}
+          {filtered.length === 0 && (
+            <div className="col-span-3 text-center py-16 text-gray-400">
+              <Users size={40} className="mx-auto mb-3 opacity-25" />
+              <p className="text-sm">No se encontraron resultados</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {panelOpen && <TalentFormPanel onClose={() => setPanelOpen(false)} />}
+    </div>
+  );
+}
+
+function TalentCard({ talent }: { talent: TalentProfile }) {
+  return (
+    <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-violet-200 transition-all cursor-pointer group">
+      <div className="flex items-start justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <Avatar initials={talent.initials} color={talent.color} />
+          <div>
+            <p className="font-semibold text-gray-900 text-sm group-hover:text-violet-700 transition-colors">
+              {talent.name}
+            </p>
+            <p className="text-xs text-gray-500 mt-0.5">{talent.role}</p>
+          </div>
+        </div>
+        <StatusBadge status={talent.status} />
+      </div>
+
+      <div className="flex items-center gap-2 mb-4 flex-wrap">
+        <span className="text-xs text-gray-600 bg-gray-50 px-2.5 py-1 rounded-lg border border-gray-100">
+          {talent.seniority}
+        </span>
+        <OriginBadge origin={talent.origin} />
+        {talent.source && <span className="text-xs text-gray-400">{talent.source}</span>}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {talent.skills.slice(0, 4).map((skill) => (
+          <SkillChip key={skill.name} skill={skill} />
+        ))}
+        {talent.skills.length > 4 && (
+          <span className="text-xs text-gray-400 self-center">+{talent.skills.length - 4}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TalentFormPanel({ onClose }: { onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('');
+  const [seniority, setSeniority] = useState<Seniority>('Semi-Senior');
+  const [origin, setOrigin] = useState<Origin>('Interno');
+  const [source, setSource] = useState<ExternalSource>('LinkedIn');
+  const [skills, setSkills] = useState<Skill[]>([{ name: 'React', level: 'intermedio' }]);
+  const [newSkillName, setNewSkillName] = useState('');
+  const [newSkillLevel, setNewSkillLevel] = useState<SkillLevel>('intermedio');
+  const [saved, setSaved] = useState(false);
+
+  const addSkill = () => {
+    const trimmed = newSkillName.trim();
+    if (trimmed && !skills.find((s) => s.name === trimmed)) {
+      setSkills([...skills, { name: trimmed, level: newSkillLevel }]);
+      setNewSkillName('');
+    }
+  };
+
+  const removeSkill = (n: string) => setSkills(skills.filter((s) => s.name !== n));
+
+  const handleSave = () => {
+    setSaved(true);
+    setTimeout(() => {
+      setSaved(false);
+      onClose();
+    }, 1000);
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40" onClick={onClose} />
+      <div className="fixed right-0 top-0 h-full w-full max-w-[480px] bg-white shadow-2xl z-50 flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+          <div>
+            <h2 className="text-base font-semibold text-gray-900">Agregar talento</h2>
+            <p className="text-xs text-gray-500 mt-0.5">Completá el perfil del profesional</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition"
+          >
+            <X size={16} className="text-gray-500" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Nombre completo</label>
+            <InputField value={name} onChange={setName} placeholder="Ana García" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
+              <InputField type="email" value={email} onChange={setEmail} placeholder="ana@empresa.com" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Rol / Posición</label>
+              <InputField value={role} onChange={setRole} placeholder="Frontend Developer" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Seniority</label>
+              <div className="relative">
+                <select
+                  value={seniority}
+                  onChange={(e) => setSeniority(e.target.value as Seniority)}
+                  className="appearance-none w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
+                >
+                  {(['Junior', 'Semi-Senior', 'Senior', 'Tech Lead'] as Seniority[]).map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <ChevronDown size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Origen</label>
+              <div className="flex gap-2">
+                {(['Interno', 'Externo'] as Origin[]).map((o) => (
+                  <button
+                    key={o}
+                    onClick={() => setOrigin(o)}
+                    className={`flex-1 py-2.5 rounded-xl text-sm font-medium border transition-all ${
+                      origin === o
+                        ? 'border-violet-500 bg-violet-50 text-violet-700'
+                        : 'border-gray-200 text-gray-600 hover:border-gray-300 bg-gray-50'
+                    }`}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {origin === 'Externo' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Fuente</label>
+              <div className="flex gap-2">
+                {(['LinkedIn', 'Referido', 'Agencia'] as ExternalSource[]).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setSource(s)}
+                    className={`flex-1 py-2 rounded-xl text-sm border transition-all ${
+                      source === s
+                        ? 'border-violet-500 bg-violet-50 text-violet-700 font-medium'
+                        : 'border-gray-200 text-gray-600 hover:border-gray-300 bg-gray-50'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Skills</label>
+            <div className="flex flex-wrap gap-1.5 mb-3 p-3 rounded-xl bg-gray-50 border border-gray-200 min-h-[52px]">
+              {skills.map((skill) => (
+                <span
+                  key={skill.name}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-violet-50 text-violet-800 border border-violet-200"
+                >
+                  {skill.name}
+                  <span className="opacity-50">· {skill.level}</span>
+                  <button onClick={() => removeSkill(skill.name)} className="hover:text-red-500 transition-colors ml-0.5">
+                    <X size={11} />
+                  </button>
+                </span>
+              ))}
+              {skills.length === 0 && (
+                <span className="text-xs text-gray-400 self-center">Sin skills agregadas</span>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={newSkillName}
+                onChange={(e) => setNewSkillName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && addSkill()}
+                placeholder="React, .NET, AWS..."
+                className="flex-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
+              />
+              <div className="relative">
+                <select
+                  value={newSkillLevel}
+                  onChange={(e) => setNewSkillLevel(e.target.value as SkillLevel)}
+                  className="appearance-none pl-2.5 pr-7 py-2.5 rounded-xl border border-gray-200 text-xs bg-gray-50 focus:outline-none"
+                >
+                  <option value="básico">Básico</option>
+                  <option value="intermedio">Intermedio</option>
+                  <option value="avanzado">Avanzado</option>
+                </select>
+                <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              </div>
+              <button
+                onClick={addSkill}
+                className="px-3 py-2 rounded-xl text-white transition-all hover:opacity-90"
+                style={{ backgroundColor: '#6D5AE6' }}
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-gray-100 flex gap-3">
+          <button
+            onClick={onClose}
+            className="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={handleSave}
+            className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90 flex items-center justify-center gap-2"
+            style={{ background: saved ? '#22C55E' : 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+          >
+            {saved ? (
+              <>
+                <CheckCircle2 size={15} /> Guardado
+              </>
+            ) : (
+              'Guardar'
+            )}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }

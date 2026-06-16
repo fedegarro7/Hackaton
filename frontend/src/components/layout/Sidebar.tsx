@@ -1,13 +1,34 @@
-import { NavLink } from 'react-router-dom';
-import Icon from '../shared/Icon';
-import { NAV_ITEMS } from '../../config/navigation';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { LayoutDashboard, Users, Briefcase, Sparkles, LogOut } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { clearToken, clearUser } from '../../services/api';
+import type { User } from '../../types';
 
 interface SidebarProps {
   open: boolean;
   onClose: () => void;
+  user: User | null;
+  onOpenUserModal: () => void;
 }
 
-export default function Sidebar({ open, onClose }: SidebarProps) {
+const NAV: { to: string; end: boolean; label: string; Icon: LucideIcon }[] = [
+  { to: '/',           end: true,  label: 'Dashboard',  Icon: LayoutDashboard },
+  { to: '/talent',     end: false, label: 'Talento',    Icon: Users },
+  { to: '/positions',  end: false, label: 'Posiciones', Icon: Briefcase },
+  { to: '/ai-journey', end: false, label: 'AI Journey', Icon: Sparkles },
+];
+
+export default function Sidebar({ open, onClose, user, onOpenUserModal }: SidebarProps) {
+  const navigate = useNavigate();
+  const localPart = user?.email?.split('@')[0] ?? '';
+  const initials = localPart.slice(0, 2).toUpperCase() || 'U';
+
+  function handleLogout() {
+    clearToken();
+    clearUser();
+    navigate('/login');
+  }
+
   return (
     <>
       {/* Mobile backdrop */}
@@ -25,36 +46,84 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         role="navigation"
         aria-label="Navegación principal"
         className={[
-          'fixed top-14 left-0 bottom-0 z-20 w-64 bg-white border-r border-gray-200',
-          'flex flex-col overflow-hidden transition-transform duration-300 ease-in-out',
-          open ? 'translate-x-0 shadow-xl' : '-translate-x-full',
+          'fixed top-0 left-0 bottom-0 z-30 w-56 flex flex-col',
+          'transition-transform duration-300 ease-in-out',
+          open ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
+          'lg:translate-x-0',
         ].join(' ')}
-        aria-hidden={!open}
+        style={{ backgroundColor: '#16133a' }}
       >
-        <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
-          {NAV_ITEMS.map(item => (
+        {/* Logo */}
+        <div className="px-5 py-5 border-b" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
+          <div className="flex items-center gap-2.5">
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center"
+              style={{ backgroundColor: '#6D5AE6' }}
+            >
+              <Sparkles size={16} className="text-white" />
+            </div>
+            <span className="text-white font-semibold text-[15px] tracking-tight">
+              Match myTalent
+            </span>
+          </div>
+        </div>
+
+        {/* Nav */}
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
+          {NAV.map(({ to, end, label, Icon }) => (
             <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
+              key={to}
+              to={to}
+              end={end}
               onClick={onClose}
               className={({ isActive }) =>
                 [
-                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                  'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
                   isActive
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
+                    ? 'text-white'
+                    : 'text-white/45 hover:text-white/75 hover:bg-white/5',
                 ].join(' ')
               }
+              style={({ isActive }) =>
+                isActive ? { backgroundColor: 'rgba(109,90,230,0.28)' } : {}
+              }
             >
-              <Icon name={item.icon} className="w-5 h-5 flex-shrink-0" />
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  <Icon size={17} className={isActive ? 'text-violet-300' : ''} />
+                  {label}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
 
-        <div className="p-4 border-t border-gray-100">
-          <p className="text-xs text-gray-500 text-center">Match myTalent · v0.1</p>
+        {/* User + Logout */}
+        <div className="px-3 py-4 border-t" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
+          <button
+            onClick={onOpenUserModal}
+            className="w-full flex items-center gap-2.5 px-2 mb-3 rounded-lg hover:bg-white/5 py-1.5 transition-colors text-left"
+            aria-haspopup="dialog"
+          >
+            <div className="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
+              {initials}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium text-white/90 truncate">
+                {user?.email ?? 'Usuario'}
+              </p>
+              <p className="text-xs text-white/40 truncate capitalize">
+                {user?.role?.replace('_', ' ') ?? ''}
+              </p>
+            </div>
+          </button>
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-all"
+          >
+            <LogOut size={14} />
+            Cerrar sesión
+          </button>
         </div>
       </aside>
     </>
