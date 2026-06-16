@@ -1,13 +1,22 @@
-import { AzureOpenAI } from 'openai';
+import OpenAI, { AzureOpenAI } from 'openai';
 import type { Talent, Position, CandidateMatch, Skill } from '../types';
 
-const client = new AzureOpenAI({
-  endpoint: process.env.AZURE_OPENAI_ENDPOINT!,
-  apiKey: process.env.AZURE_OPENAI_KEY!,
-  apiVersion: '2024-10-21',
-});
+const isFoundry = process.env.AI_PROVIDER === 'foundry';
 
-const DEPLOYMENT = process.env.AZURE_OPENAI_DEPLOYMENT ?? 'gpt-4o';
+const client: OpenAI = isFoundry
+  ? new OpenAI({
+      baseURL: process.env.AZURE_FOUNDRY_ENDPOINT!,
+      apiKey: process.env.AZURE_FOUNDRY_KEY!,
+    })
+  : new AzureOpenAI({
+      endpoint: process.env.AZURE_OPENAI_ENDPOINT!,
+      apiKey: process.env.AZURE_OPENAI_KEY!,
+      apiVersion: '2024-10-21',
+    });
+
+const DEPLOYMENT = isFoundry
+  ? (process.env.AZURE_FOUNDRY_DEPLOYMENT ?? 'grok-4.3')
+  : (process.env.AZURE_OPENAI_DEPLOYMENT ?? 'gpt-4o');
 
 export async function matchCandidatesToPosition(
   position: Position,
@@ -17,14 +26,22 @@ export async function matchCandidatesToPosition(
     model: DEPLOYMENT,
     response_format: { type: 'json_object' },
     messages: [
-      { role: 'system', content: 'You are a talent matching expert. Always respond with valid JSON.' },
+      { role: 'system', content: 'Eres un experto en matching de talento IT. Responde siempre en español con JSON válido.' },
       {
         role: 'user',
-        content: `Match candidates to this position and return JSON:
-{ "matches": [{ "candidateId": "string", "matchScore": 0-100, "coveredSkills": ["skill names"], "missingSkills": ["skill names"], "aiJustification": "2-3 sentences", "risks": ["risk description"] }] }
+        content: `Analizá los candidatos y devolvé un ranking con justificaciones profesionales en español.
 
-POSITION: ${JSON.stringify({ title: position.title, description: position.description, requiredSkills: position.requiredSkills })}
-CANDIDATES: ${JSON.stringify(candidates.map(c => ({ id: c.id, name: c.name, origin: c.origin, seniority: c.seniority, skills: c.skills })))}`,
+Devolvé SOLO este JSON (sin markdown):
+{ "matches": [{ "candidateId": "string", "matchScore": 0-100, "coveredSkills": ["nombre de skills cubiertas"], "missingSkills": ["nombre de skills faltantes"], "aiJustification": "2-3 oraciones en español mencionando al candidato por nombre, sus fortalezas específicas y por qué es adecuado o no para el rol", "risks": ["riesgo específico y concreto en español, máx 15 palabras por riesgo"] }] }
+
+Reglas:
+- matchScore: 0-100 basado en cobertura de skills, seniority y origen
+- aiJustification: mencionar el nombre del candidato, sus skills relevantes y nivel. Ser específico y contextual
+- risks: solo si hay riesgos reales (seniority bajo, skills faltantes críticas, etc.). Array vacío si no hay riesgos
+- Ordenar de mayor a menor score
+
+POSICIÓN: ${JSON.stringify({ title: position.title, description: position.description, requiredSkills: position.requiredSkills })}
+CANDIDATOS: ${JSON.stringify(candidates.map(c => ({ id: c.id, name: c.name, origin: c.origin, seniority: c.seniority, skills: c.skills })))}`,
       },
     ],
   });
@@ -56,7 +73,7 @@ export async function ingestTalentFromText(text: string): Promise<Partial<Talent
     model: DEPLOYMENT,
     response_format: { type: 'json_object' },
     messages: [
-      { role: 'system', content: 'You are an HR assistant. Extract structured talent data from CVs and LinkedIn profiles. Always respond with valid JSON.' },
+      { role: 'system', content: 'Eres un asistente de RRHH. Extraé datos estructurados de CVs y perfiles LinkedIn. Responde siempre en español con JSON válido.' },
       {
         role: 'user',
         content: `Extract talent info and return JSON:
@@ -76,7 +93,7 @@ export async function analyzeJobDescription(description: string): Promise<{
     model: DEPLOYMENT,
     response_format: { type: 'json_object' },
     messages: [
-      { role: 'system', content: 'You are an HR analyst. Extract structured job requirements from natural language. Always respond with valid JSON.' },
+      { role: 'system', content: 'Eres un analista de RRHH. Extraé requisitos estructurados de posiciones en lenguaje natural. Responde siempre en español con JSON válido.' },
       {
         role: 'user',
         content: `Extract job requirements and return JSON:
@@ -97,7 +114,7 @@ export async function conversationalSearch(
     model: DEPLOYMENT,
     response_format: { type: 'json_object' },
     messages: [
-      { role: 'system', content: 'You are a talent search assistant. Find relevant candidates based on natural language queries. Always respond with valid JSON.' },
+      { role: 'system', content: 'Eres un asistente de búsqueda de talento. Encontrá candidatos relevantes basándote en consultas en lenguaje natural. Responde siempre en español con JSON válido.' },
       {
         role: 'user',
         content: `Find matching candidates and return JSON:
