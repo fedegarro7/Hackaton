@@ -1,0 +1,42 @@
+import api from './api';
+import type { Position, PositionStatus } from '../data/talentDesignData';
+
+interface BackendPosition {
+  id: string; title: string; description: string;
+  requiredSkills: { name: string; level: string }[];
+  status: 'open' | 'in-progress' | 'covered';
+  projectManagerId: string; createdAt: string;
+}
+
+const statusToFront: Record<string, PositionStatus> = {
+  open: 'Abierta', 'in-progress': 'En proceso', covered: 'Cubierta',
+};
+
+function toFront(p: BackendPosition): Position {
+  return {
+    id: p.id,
+    title: p.title,
+    area: '',
+    seniority: 'Senior',
+    requiredSkills: p.requiredSkills.map(s => s.name),
+    status: statusToFront[p.status] ?? 'Abierta',
+  };
+}
+
+export async function fetchPositions(): Promise<Position[]> {
+  const { data } = await api.get<{ data: BackendPosition[] }>('/api/positions');
+  return data.data.map(toFront);
+}
+
+export async function createPosition(form: {
+  title: string; description: string; requiredSkills: string[];
+}): Promise<Position> {
+  const payload = {
+    title: form.title,
+    description: form.description,
+    requiredSkills: form.requiredSkills.map(s => ({ name: s, level: 'intermediate' })),
+    status: 'open',
+  };
+  const { data } = await api.post<BackendPosition>('/api/positions', payload);
+  return toFront(data);
+}

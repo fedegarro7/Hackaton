@@ -3,10 +3,9 @@
 // US04: Filtrar pool por skill, seniority, origen, disponibilidad
 // US12: Ingesta de talento desde CV/LinkedIn (IA)
 // US14: Búsqueda conversacional (IA)
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Users, Search, Plus, X, ChevronDown, CheckCircle2 } from 'lucide-react';
 import {
-  TALENT_DATA,
   type TalentProfile,
   type Skill,
   type SkillLevel,
@@ -17,19 +16,26 @@ import {
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, SelectFilter, InputField,
 } from '../components/talent/DesignUI';
+import { fetchTalents, createTalent } from '../services/talent.service';
 
 export default function TalentPage() {
+  const [talents, setTalents] = useState<TalentProfile[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterSkill, setFilterSkill] = useState('Todas');
   const [filterSeniority, setFilterSeniority] = useState('Todos');
   const [filterOrigin, setFilterOrigin] = useState('Todos');
   const [panelOpen, setPanelOpen] = useState(false);
 
+  useEffect(() => {
+    fetchTalents().then(setTalents).finally(() => setLoading(false));
+  }, []);
+
   const skillOptions = ['Todas', 'React', 'Angular', '.NET', 'Python', 'AWS', 'SQL', 'TypeScript', 'Docker'];
   const seniorityOptions = ['Todos', 'Junior', 'Semi-Senior', 'Senior', 'Tech Lead'];
   const originOptions = ['Todos', 'Interno', 'Externo'];
 
-  const filtered = TALENT_DATA.filter((t) => {
+  const filtered = talents.filter((t) => {
     const matchSearch =
       t.name.toLowerCase().includes(search.toLowerCase()) ||
       t.role.toLowerCase().includes(search.toLowerCase());
@@ -49,7 +55,7 @@ export default function TalentPage() {
               Talento
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              {TALENT_DATA.length} profesionales registrados
+              {talents.length} profesionales registrados
             </p>
           </div>
           <button
@@ -81,9 +87,9 @@ export default function TalentPage() {
         {/* Stats strip */}
         <div className="grid grid-cols-3 gap-4 mb-6">
           {[
-            { label: 'Disponibles', value: TALENT_DATA.filter((t) => t.status === 'Disponible').length, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-            { label: 'Asignados', value: TALENT_DATA.filter((t) => t.status === 'Asignado').length, color: 'text-amber-600', bg: 'bg-amber-50' },
-            { label: 'Externos', value: TALENT_DATA.filter((t) => t.origin === 'Externo').length, color: 'text-purple-600', bg: 'bg-purple-50' },
+            { label: 'Disponibles', value: talents.filter((t) => t.status === 'Disponible').length, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+            { label: 'Asignados', value: talents.filter((t) => t.status === 'Asignado').length, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Externos', value: talents.filter((t) => t.origin === 'Externo').length, color: 'text-purple-600', bg: 'bg-purple-50' },
           ].map((s) => (
             <div key={s.label} className={`${s.bg} rounded-xl p-4 border border-white`}>
               <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
@@ -94,19 +100,27 @@ export default function TalentPage() {
 
         {/* Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((talent) => (
-            <TalentCard key={talent.id} talent={talent} />
-          ))}
-          {filtered.length === 0 && (
+          {loading ? (
+            <div className="col-span-3 text-center py-16 text-gray-400">
+              <p className="text-sm animate-pulse">Cargando talentos...</p>
+            </div>
+          ) : filtered.length > 0 ? (
+            filtered.map((talent) => <TalentCard key={talent.id} talent={talent} />)
+          ) : (
             <div className="col-span-3 text-center py-16 text-gray-400">
               <Users size={40} className="mx-auto mb-3 opacity-25" />
-              <p className="text-sm">No se encontraron resultados</p>
+              <p className="text-sm">{talents.length === 0 ? 'Aún no hay talentos. ¡Agregá el primero!' : 'No se encontraron resultados'}</p>
             </div>
           )}
         </div>
       </div>
 
-      {panelOpen && <TalentFormPanel onClose={() => setPanelOpen(false)} />}
+      {panelOpen && (
+        <TalentFormPanel
+          onClose={() => setPanelOpen(false)}
+          onSuccess={(t) => { setTalents(prev => [t, ...prev]); setPanelOpen(false); }}
+        />
+      )}
     </div>
   );
 }
@@ -147,17 +161,18 @@ function TalentCard({ talent }: { talent: TalentProfile }) {
   );
 }
 
-function TalentFormPanel({ onClose }: { onClose: () => void }) {
+function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSuccess: (t: TalentProfile) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('');
   const [seniority, setSeniority] = useState<Seniority>('Semi-Senior');
   const [origin, setOrigin] = useState<Origin>('Interno');
   const [source, setSource] = useState<ExternalSource>('LinkedIn');
-  const [skills, setSkills] = useState<Skill[]>([{ name: 'React', level: 'intermedio' }]);
+  const [skills, setSkills] = useState<Skill[]>([]);
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillLevel, setNewSkillLevel] = useState<SkillLevel>('intermedio');
-  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const addSkill = () => {
     const trimmed = newSkillName.trim();
@@ -169,12 +184,20 @@ function TalentFormPanel({ onClose }: { onClose: () => void }) {
 
   const removeSkill = (n: string) => setSkills(skills.filter((s) => s.name !== n));
 
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => {
-      setSaved(false);
-      onClose();
-    }, 1000);
+  const handleSave = async () => {
+    if (!name.trim() || !email.trim() || !role.trim()) {
+      setError('Nombre, email y rol son requeridos.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const created = await createTalent({ name, email, role, seniority, origin, source, skills });
+      onSuccess(created);
+    } catch {
+      setError('Error al guardar. Verificá que el backend esté corriendo.');
+      setSaving(false);
+    }
   };
 
   return (
@@ -318,26 +341,24 @@ function TalentFormPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-gray-100 flex gap-3">
-          <button
-            onClick={onClose}
-            className="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={handleSave}
-            className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90 flex items-center justify-center gap-2"
-            style={{ background: saved ? '#22C55E' : 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
-          >
-            {saved ? (
-              <>
-                <CheckCircle2 size={15} /> Guardado
-              </>
-            ) : (
-              'Guardar'
-            )}
-          </button>
+        <div className="px-6 py-4 border-t border-gray-100 space-y-2">
+          {error && <p className="text-xs text-red-500 text-center">{error}</p>}
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90 flex items-center justify-center gap-2 disabled:opacity-60"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+            >
+              {saving ? 'Guardando...' : <><CheckCircle2 size={15} /> Guardar</>}
+            </button>
+          </div>
         </div>
       </div>
     </>
