@@ -8,8 +8,20 @@ interface BackendPosition {
   projectManagerId: string; createdAt: string;
 }
 
+/** Detailed position used by the detail view (includes description and dates). */
+export interface PositionDetail extends Position {
+  description: string;
+  requiredSkillsDetailed: { name: string; level: string }[];
+  createdAt: string;
+  projectManagerId: string;
+}
+
 const statusToFront: Record<string, PositionStatus> = {
   open: 'Abierta', 'in-progress': 'En proceso', covered: 'Cubierta',
+};
+
+const statusToBack: Record<PositionStatus, BackendPosition['status']> = {
+  Abierta: 'open', 'En proceso': 'in-progress', Cubierta: 'covered',
 };
 
 function toFront(p: BackendPosition): Position {
@@ -23,9 +35,30 @@ function toFront(p: BackendPosition): Position {
   };
 }
 
-export async function fetchPositions(): Promise<Position[]> {
-  const { data } = await api.get<{ data: BackendPosition[] }>('/api/positions');
+function toDetail(p: BackendPosition): PositionDetail {
+  return {
+    ...toFront(p),
+    description: p.description,
+    requiredSkillsDetailed: p.requiredSkills,
+    createdAt: p.createdAt,
+    projectManagerId: p.projectManagerId,
+  };
+}
+
+/**
+ * Fetches positions, optionally filtered by status on the backend.
+ * @param status Optional front-end status to filter by (maps to backend value).
+ */
+export async function fetchPositions(status?: PositionStatus): Promise<Position[]> {
+  const params = status ? { status: statusToBack[status] } : undefined;
+  const { data } = await api.get<{ data: BackendPosition[] }>('/api/positions', { params });
   return data.data.map(toFront);
+}
+
+/** Fetches a single position by id for the detail view. */
+export async function fetchPosition(id: string): Promise<PositionDetail> {
+  const { data } = await api.get<BackendPosition>(`/api/positions/${id}`);
+  return toDetail(data);
 }
 
 export async function createPosition(form: {
@@ -39,4 +72,18 @@ export async function createPosition(form: {
   };
   const { data } = await api.post<BackendPosition>('/api/positions', payload);
   return toFront(data);
+}
+
+/** Updates an existing position (title, description, skills and status). */
+export async function updatePosition(id: string, form: {
+  title: string; description: string; requiredSkills: string[]; status: PositionStatus;
+}): Promise<PositionDetail> {
+  const payload = {
+    title: form.title,
+    description: form.description,
+    requiredSkills: form.requiredSkills.map(s => ({ name: s, level: 'intermediate' })),
+    status: statusToBack[form.status],
+  };
+  const { data } = await api.put<BackendPosition>(`/api/positions/${id}`, payload);
+  return toDetail(data);
 }

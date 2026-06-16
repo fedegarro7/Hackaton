@@ -1,28 +1,36 @@
 // US10: Ejecutar match de IA para una posición
 // US11: Ver score, justificación, skills faltantes y riesgos por candidato
-import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
-  ArrowLeft, Sparkles, Loader2, Building2, GraduationCap, AlertTriangle,
+  ArrowLeft, Sparkles, Loader2, Building2, AlertTriangle,
 } from 'lucide-react';
 import {
-  POSITIONS_DATA, MATCH_DATA, TALENT_DATA,
+  MATCH_DATA, TALENT_DATA,
   type CandidateMatch,
 } from '../data/talentDesignData';
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, PositionStatusBadge,
 } from '../components/talent/DesignUI';
+import { fetchPosition, type PositionDetail } from '../services/position.service';
 
 export default function MatchPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const position = POSITIONS_DATA.find((p) => p.id === id) ?? POSITIONS_DATA[0];
+  const location = useLocation();
+  const [position, setPosition] = useState<PositionDetail | null>(null);
+
+  // Load the real position for this id so the header reflects the right role.
+  useEffect(() => {
+    if (!id) return;
+    fetchPosition(id).then(setPosition).catch(() => setPosition(null));
+  }, [id]);
 
   const [searching, setSearching] = useState(false);
   const [matches, setMatches] = useState<CandidateMatch[]>([]);
   const [searched, setSearched] = useState(false);
 
-  const handleSearch = () => {
+  const handleSearch = useCallback(() => {
     setSearching(true);
     setMatches([]);
     setTimeout(() => {
@@ -30,7 +38,16 @@ export default function MatchPage() {
       setSearching(false);
       setSearched(true);
     }, 2200);
-  };
+  }, []);
+
+  // Auto-start the search when arriving from the detail page (avoids a second click).
+  useEffect(() => {
+    if ((location.state as { autoSearch?: boolean } | null)?.autoSearch) {
+      handleSearch();
+      // Clear the flag so a manual refresh doesn't retrigger the search.
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, handleSearch, navigate]);
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -52,17 +69,13 @@ export default function MatchPage() {
           <div className="flex items-start justify-between flex-wrap gap-4 mb-4">
             <div>
               <div className="flex items-center gap-3 flex-wrap mb-2">
-                <h2 className="text-xl font-semibold text-gray-900">{position.title}</h2>
-                <PositionStatusBadge status={position.status} />
+                <h2 className="text-xl font-semibold text-gray-900">{position?.title ?? 'Cargando...'}</h2>
+                {position && <PositionStatusBadge status={position.status} />}
               </div>
               <div className="flex items-center gap-4 text-sm text-gray-500">
                 <span className="flex items-center gap-1.5">
                   <Building2 size={13} />
-                  {position.area}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <GraduationCap size={13} />
-                  {position.seniority}
+                  {position ? `${position.requiredSkillsDetailed.length} skills requeridas` : ''}
                 </span>
               </div>
             </div>
@@ -73,12 +86,12 @@ export default function MatchPage() {
               Skills requeridas
             </p>
             <div className="flex flex-wrap gap-2">
-              {position.requiredSkills.map((skill) => (
+              {position?.requiredSkillsDetailed.map((skill) => (
                 <span
-                  key={skill}
+                  key={skill.name}
                   className="text-sm px-3 py-1.5 rounded-full bg-violet-50 text-violet-800 font-medium border border-violet-200"
                 >
-                  {skill}
+                  {skill.name}
                 </span>
               ))}
             </div>

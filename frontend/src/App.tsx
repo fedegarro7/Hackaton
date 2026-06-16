@@ -3,6 +3,7 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import TalentPage from './pages/TalentPage';
 import PositionsPage from './pages/PositionsPage';
+import PositionDetailPage from './pages/PositionDetailPage';
 import MatchPage from './pages/MatchPage';
 import AIJourneyPage from './pages/AIJourneyPage';
 import AppLayout from './components/layout/AppLayout';
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="/" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
         <Route path="/talent" element={<PrivateRoute><TalentPage /></PrivateRoute>} />
         <Route path="/positions" element={<PrivateRoute><PositionsPage /></PrivateRoute>} />
+        <Route path="/positions/:id" element={<PrivateRoute><PositionDetailPage /></PrivateRoute>} />
         <Route path="/positions/:id/match" element={<PrivateRoute><MatchPage /></PrivateRoute>} />
         <Route path="/ai-journey" element={<PrivateRoute><AIJourneyPage /></PrivateRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
