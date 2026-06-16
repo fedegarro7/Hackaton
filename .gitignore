@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.db
+backend/data/
+frontend/dist/
+tests/playwright-report/
+tests/test-results/
+tests/.playwright/

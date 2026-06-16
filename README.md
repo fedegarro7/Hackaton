@@ -1,20 +1,74 @@
-# Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+# Talent Match
 
-# Getting Started
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
-1.	Installation process
-2.	Software dependencies
-3.	Latest releases
-4.	API references
+Web app de matching de talento con IA — **Equipo WorGenAIs · Hackathon GenAI 2026**
 
-# Build and Test
-TODO: Describe and show how to build your code and run the tests. 
+## Stack
 
-# Contribute
-TODO: Explain how other users and developers can contribute to make your code better. 
+| Capa | Tecnología |
+|------|-----------|
+| Frontend | React + TypeScript + Vite + TailwindCSS |
+| Backend | Node.js + Express + TypeScript |
+| Base de datos | SQLite (better-sqlite3) |
+| Auth | JWT |
+| IA | Azure AI Foundry · GPT-4o |
+| Tests | Playwright |
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+## Requisitos previos
+
+- Node.js 20+
+- Cuenta en Azure AI Foundry con GPT-4o desplegado
+
+## Setup
+
+### Backend
+
+```bash
+cd backend
+cp .env.example .env
+# Completar AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_KEY y JWT_SECRET en .env
+npm install
+npm run dev
+```
+
+Usuarios seed:
+- `admin@talentmatch.com` / `admin123`
+- `pm@talentmatch.com` / `pm123`
+
+### Frontend
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+### Tests
+
+```bash
+cd tests
+npm install
+npx playwright install chromium
+npx playwright test
+```
+
+## Estructura
+
+```
+worgenais/
+├── frontend/        # React + Vite
+├── backend/         # Express + SQLite
+│   └── src/
+│       ├── routes/
+│       ├── services/ai.service.ts
+│       ├── db/schema.ts
+│       └── middleware/
+└── tests/           # Playwright e2e
+```
+
+## Funcionalidades IA (Azure AI Foundry · GPT-4o)
+
+- **Talent Ingestion**: extracción automática de skills desde CV/LinkedIn
+- **Job Understanding**: descripción en lenguaje natural → skills requeridas estructuradas
+- **AI Matching**: ranking de candidatos con score, justificación y riesgos
+- **Conversational Search**: búsqueda de talento en lenguaje natural
