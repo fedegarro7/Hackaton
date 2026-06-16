@@ -1,0 +1,66 @@
+import api from './api';
+import type { TalentProfile, Seniority, Origin, ExternalSource, SkillLevel } from '../data/talentDesignData';
+
+interface BackendTalent {
+  id: string; name: string; email: string;
+  origin: 'internal' | 'external';
+  role?: string; seniority?: string; source?: string;
+  skills: { name: string; level: string }[];
+  status: 'available' | 'assigned' | 'inactive';
+  createdAt: string;
+}
+
+const COLORS = ['#6D5AE6','#8B73FF','#22C55E','#3B82F6','#F59E0B','#EF4444','#06B6D4','#EC4899'];
+const colorFor = (id: string) => COLORS[id.charCodeAt(0) % COLORS.length];
+
+const seniorityToFront: Record<string, Seniority> = {
+  junior: 'Junior', 'semi-senior': 'Semi-Senior', senior: 'Senior', lead: 'Tech Lead', principal: 'Tech Lead',
+};
+const seniorityToBack: Record<Seniority, string> = {
+  Junior: 'junior', 'Semi-Senior': 'semi-senior', Senior: 'senior', 'Tech Lead': 'lead',
+};
+const levelToFront: Record<string, SkillLevel> = {
+  basic: 'básico', intermediate: 'intermedio', advanced: 'avanzado', expert: 'avanzado',
+};
+const levelToBack: Record<SkillLevel, string> = {
+  básico: 'basic', intermedio: 'intermediate', avanzado: 'advanced',
+};
+
+function toFront(t: BackendTalent): TalentProfile {
+  const names = t.name.split(' ');
+  return {
+    id: t.id,
+    name: t.name,
+    email: t.email,
+    role: t.role ?? '',
+    seniority: seniorityToFront[t.seniority ?? ''] ?? 'Semi-Senior',
+    origin: t.origin === 'internal' ? 'Interno' : 'Externo',
+    source: t.source as ExternalSource | undefined,
+    skills: t.skills.map(s => ({ name: s.name, level: levelToFront[s.level] ?? 'intermedio' })),
+    status: t.status === 'available' ? 'Disponible' : 'Asignado',
+    initials: names.map(n => n[0]).join('').slice(0, 2).toUpperCase(),
+    color: colorFor(t.id),
+  };
+}
+
+export async function fetchTalents(): Promise<TalentProfile[]> {
+  const { data } = await api.get<{ data: BackendTalent[] }>('/api/talents');
+  return data.data.map(toFront);
+}
+
+export async function createTalent(form: {
+  name: string; email: string; role: string;
+  seniority: Seniority; origin: Origin; source?: ExternalSource;
+  skills: { name: string; level: SkillLevel }[];
+}): Promise<TalentProfile> {
+  const payload = {
+    name: form.name, email: form.email, role: form.role,
+    origin: form.origin === 'Interno' ? 'internal' : 'external',
+    seniority: seniorityToBack[form.seniority],
+    source: form.origin === 'Externo' ? form.source : undefined,
+    skills: form.skills.map(s => ({ name: s.name, level: levelToBack[s.level] })),
+    status: 'available',
+  };
+  const { data } = await api.post<BackendTalent>('/api/talents', payload);
+  return toFront(data);
+}

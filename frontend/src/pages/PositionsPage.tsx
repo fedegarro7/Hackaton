@@ -2,19 +2,27 @@
 // US08: Ver todas las posiciones con filtro por estado
 // US09: Actualizar o cerrar una posición
 // US13: Interpretación de posición en lenguaje natural (IA)
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Building2 } from 'lucide-react';
-import { POSITIONS_DATA, type Position, type PositionStatus } from '../data/talentDesignData';
+import { Plus, Building2, X } from 'lucide-react';
+import { type Position, type PositionStatus } from '../data/talentDesignData';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
+import { fetchPositions, createPosition } from '../services/position.service';
 
 export default function PositionsPage() {
   const navigate = useNavigate();
+  const [positions, setPositions] = useState<Position[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<'Todas' | PositionStatus>('Todas');
+  const [panelOpen, setPanelOpen] = useState(false);
+
+  useEffect(() => {
+    fetchPositions().then(setPositions).finally(() => setLoading(false));
+  }, []);
 
   const statuses: ('Todas' | PositionStatus)[] = ['Todas', 'Abierta', 'En proceso', 'Cubierta'];
 
-  const filtered = POSITIONS_DATA.filter(
+  const filtered = positions.filter(
     (p) => filterStatus === 'Todas' || p.status === filterStatus
   );
 
@@ -27,10 +35,11 @@ export default function PositionsPage() {
               Posiciones
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              {POSITIONS_DATA.length} posiciones registradas
+              {positions.length} posiciones registradas
             </p>
           </div>
           <button
+            onClick={() => setPanelOpen(true)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition"
             style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
           >
@@ -62,16 +71,123 @@ export default function PositionsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filtered.map((pos) => (
-            <PositionCard
-              key={pos.id}
-              position={pos}
-              onClick={() => navigate(`/positions/${pos.id}/match`)}
-            />
-          ))}
+          {loading ? (
+            <div className="col-span-2 text-center py-16 text-gray-400">
+              <p className="text-sm animate-pulse">Cargando posiciones...</p>
+            </div>
+          ) : filtered.length > 0 ? (
+            filtered.map((pos) => (
+              <PositionCard key={pos.id} position={pos} onClick={() => navigate(`/positions/${pos.id}/match`)} />
+            ))
+          ) : (
+            <div className="col-span-2 text-center py-16 text-gray-400">
+              <Building2 size={40} className="mx-auto mb-3 opacity-25" />
+              <p className="text-sm">{positions.length === 0 ? 'No hay posiciones. ¡Creá la primera!' : 'Sin resultados para este filtro'}</p>
+            </div>
+          )}
         </div>
       </div>
+
+      {panelOpen && (
+        <PositionFormPanel
+          onClose={() => setPanelOpen(false)}
+          onSuccess={(p) => { setPositions(prev => [p, ...prev]); setPanelOpen(false); }}
+        />
+      )}
     </div>
+  );
+}
+
+function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSuccess: (p: Position) => void }) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [skillInput, setSkillInput] = useState('');
+  const [skills, setSkills] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const addSkill = () => {
+    const s = skillInput.trim();
+    if (s && !skills.includes(s)) { setSkills([...skills, s]); setSkillInput(''); }
+  };
+
+  const handleSave = async () => {
+    if (!title.trim() || !description.trim()) { setError('Título y descripción son requeridos.'); return; }
+    setSaving(true); setError('');
+    try {
+      const created = await createPosition({ title, description, requiredSkills: skills });
+      onSuccess(created);
+    } catch {
+      setError('Error al guardar. Verificá que el backend esté corriendo.');
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40" onClick={onClose} />
+      <div className="fixed right-0 top-0 h-full w-full max-w-[480px] bg-white shadow-2xl z-50 flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+          <div>
+            <h2 className="text-base font-semibold text-gray-900">Nueva posición</h2>
+            <p className="text-xs text-gray-500 mt-0.5">Definí el rol y las skills requeridas</p>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition">
+            <X size={16} className="text-gray-500" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Título del rol</label>
+            <input value={title} onChange={e => setTitle(e.target.value)}
+              placeholder="Ej: Senior React Developer"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Descripción</label>
+            <textarea value={description} onChange={e => setDescription(e.target.value)}
+              rows={4} placeholder="Describí las responsabilidades y contexto del rol..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition resize-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Skills requeridas</label>
+            <div className="flex flex-wrap gap-1.5 mb-3 p-3 rounded-xl bg-gray-50 border border-gray-200 min-h-[52px]">
+              {skills.map(s => (
+                <span key={s} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-violet-50 text-violet-800 border border-violet-200">
+                  {s}
+                  <button onClick={() => setSkills(skills.filter(x => x !== s))} className="hover:text-red-500"><X size={11} /></button>
+                </span>
+              ))}
+              {skills.length === 0 && <span className="text-xs text-gray-400 self-center">Sin skills agregadas</span>}
+            </div>
+            <div className="flex gap-2">
+              <input value={skillInput} onChange={e => setSkillInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && addSkill()}
+                placeholder="React, .NET, AWS..."
+                className="flex-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition" />
+              <button onClick={addSkill} className="px-3 py-2 rounded-xl text-white hover:opacity-90" style={{ backgroundColor: '#6D5AE6' }}>
+                <Plus size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-6 py-4 border-t border-gray-100 space-y-2">
+          {error && <p className="text-xs text-red-500 text-center">{error}</p>}
+          <div className="flex gap-3">
+            <button onClick={onClose} className="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
+              Cancelar
+            </button>
+            <button onClick={handleSave} disabled={saving}
+              className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-white hover:opacity-90 disabled:opacity-60 transition-all"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}>
+              {saving ? 'Guardando...' : 'Guardar posición'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
