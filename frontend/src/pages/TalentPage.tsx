@@ -176,7 +176,7 @@ export default function TalentPage() {
         </div>
 
         {/* AI Conversational Search */}
-        <div className="mb-6 rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 to-indigo-50 p-4">
+        <div data-testid="ai-search" className="mb-6 rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 to-indigo-50 p-4">
           <div className="flex items-center gap-2 mb-3">
             <Sparkles size={15} className="text-violet-500" />
             <span className="text-sm font-medium text-violet-800">Búsqueda con IA</span>
