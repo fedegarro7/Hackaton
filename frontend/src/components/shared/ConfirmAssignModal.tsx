@@ -35,14 +35,14 @@ export const ConfirmAssignModal: React.FC<ConfirmAssignModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full">
-        <div className="flex justify-between items-center p-6 border-b border-gray-200">
+    <div className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-2xl max-w-lg w-full">
+        <div className="flex justify-between items-center p-6 border-b border-gray-100">
           <h2 className="text-lg font-semibold text-gray-900">Confirmar selección</h2>
           <button
             onClick={onCancel}
             disabled={loading}
-            className="p-1 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
+            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-gray-100 transition disabled:opacity-50"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5 text-gray-500" />
@@ -53,7 +53,7 @@ export const ConfirmAssignModal: React.FC<ConfirmAssignModalProps> = ({
           <p className="text-sm text-gray-600">¿Confirmar la siguiente asignación?</p>
 
           <div className="space-y-3">
-            <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+            <div className="flex justify-between items-center p-3 bg-gray-50 border border-gray-100 rounded-xl">
               <div>
                 <p className="text-xs text-gray-500 mb-0.5">Candidato</p>
                 <p className="font-semibold text-gray-900 text-sm">{talentName}</p>
@@ -64,18 +64,18 @@ export const ConfirmAssignModal: React.FC<ConfirmAssignModalProps> = ({
               </div>
             </div>
 
-            <div className="p-3 bg-gray-50 rounded-lg">
+            <div className="p-3 bg-gray-50 border border-gray-100 rounded-xl">
               <p className="text-xs text-gray-500 mb-0.5">Posición</p>
               <p className="font-semibold text-gray-900 text-sm">{positionTitle}</p>
             </div>
           </div>
 
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-500">
             El talento pasará a <strong>asignado</strong> y la posición a <strong>cubierta</strong>.
           </p>
         </div>
 
-        <div className="flex gap-3 p-6 border-t border-gray-200">
+        <div className="flex gap-3 p-6 border-t border-gray-100">
           <button
             onClick={onCancel}
             disabled={loading}
