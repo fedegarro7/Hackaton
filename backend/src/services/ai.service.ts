@@ -106,6 +106,52 @@ DESCRIPTION: ${description}`,
   return JSON.parse(response.choices[0].message.content ?? '{}');
 }
 
+export async function generateInterviewGuide(talent: Talent): Promise<{
+  questions: Array<{ category: string; question: string; why: string }>;
+  improvements: Array<{ area: string; recommendation: string }>;
+}> {
+  const response = await client.chat.completions.create({
+    model: DEPLOYMENT,
+    response_format: { type: 'json_object' },
+    messages: [
+      {
+        role: 'system',
+        content: 'Eres un experto en entrevistas técnicas IT. Generás guías de entrevista personalizadas en español. Responde siempre en español con JSON válido.',
+      },
+      {
+        role: 'user',
+        content: `Generá una guía de entrevista para el siguiente perfil. Devolvé SOLO este JSON:
+{
+  "questions": [
+    { "category": "Técnica|Soft Skills|Experiencia|Resolución de problemas", "question": "pregunta concreta", "why": "por qué esta pregunta es clave para este perfil (1 oración)" }
+  ],
+  "improvements": [
+    { "area": "nombre del área a mejorar", "recommendation": "recomendación concreta y accionable (1-2 oraciones)" }
+  ]
+}
+
+Reglas:
+- Entre 5 y 7 preguntas, variadas por categoría, adaptadas al nivel ${talent.seniority} y al rol ${talent.role ?? 'desarrollador'}
+- Las preguntas deben mencionar skills específicas del candidato o gaps detectados
+- Entre 3 y 4 áreas de mejora concretas y relevantes
+- Todo en español, tono profesional
+
+PERFIL:
+- Nombre: ${talent.name}
+- Rol: ${talent.role ?? 'No especificado'}
+- Seniority: ${talent.seniority ?? 'No especificado'}
+- Skills: ${JSON.stringify(talent.skills)}`,
+      },
+    ],
+  });
+
+  const result = JSON.parse(response.choices[0].message.content ?? '{"questions":[],"improvements":[]}');
+  return {
+    questions: result.questions ?? [],
+    improvements: result.improvements ?? [],
+  };
+}
+
 export async function conversationalSearch(
   query: string,
   talents: Talent[]

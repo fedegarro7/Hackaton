@@ -75,6 +75,14 @@ export async function ingestTalentFromText(text: string): Promise<{
   return data;
 }
 
+export async function generateInterview(talentId: string): Promise<{
+  questions: Array<{ category: string; question: string; why: string }>;
+  improvements: Array<{ area: string; recommendation: string }>;
+}> {
+  const { data } = await api.post(`/api/talents/${talentId}/interview`);
+  return data;
+}
+
 export async function createTalent(form: {
   name: string; email: string; role: string;
   seniority: Seniority; origin: Origin; source?: ExternalSource;
