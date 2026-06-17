@@ -1,10 +1,20 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Users, Briefcase, Sparkles, ArrowRight } from 'lucide-react';
-import { TALENT_DATA, POSITIONS_DATA } from '../data/talentDesignData';
+import api from '../services/api';
 
 export default function DashboardPage() {
-  const available = TALENT_DATA.filter(t => t.status === 'Disponible').length;
-  const openPositions = POSITIONS_DATA.filter(p => p.status === 'Abierta').length;
+  const [stats, setStats] = useState<{ availableTalents: number; openPositions: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get<{ availableTalents: number; openPositions: number }>('/api/dashboard/stats')
+      .then(r => setStats(r.data))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const available = stats?.availableTalents ?? 0;
+  const openPositions = stats?.openPositions ?? 0;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -28,9 +38,15 @@ export default function DashboardPage() {
               </div>
               <ArrowRight size={18} className="text-gray-300 group-hover:text-violet-500 transition-colors" />
             </div>
-            <p className="text-3xl font-bold text-gray-900 mb-1">{available}</p>
+            {loading ? (
+              <div className="h-9 w-16 bg-gray-100 rounded animate-pulse mb-1" />
+            ) : (
+              <p className="text-3xl font-bold text-gray-900 mb-1" data-testid="stat-available-talents">{available}</p>
+            )}
             <p className="text-gray-700 font-medium text-sm">Talentos disponibles</p>
-            <p className="text-gray-400 text-xs mt-0.5">Interno + externo</p>
+            <p className="text-gray-400 text-xs mt-0.5">
+              {!loading && available === 0 ? 'Cargá el primer talento' : 'Interno + externo'}
+            </p>
           </Link>
 
           <Link
@@ -44,9 +60,15 @@ export default function DashboardPage() {
               </div>
               <ArrowRight size={18} className="text-gray-300 group-hover:text-emerald-500 transition-colors" />
             </div>
-            <p className="text-3xl font-bold text-gray-900 mb-1">{openPositions}</p>
+            {loading ? (
+              <div className="h-9 w-16 bg-gray-100 rounded animate-pulse mb-1" />
+            ) : (
+              <p className="text-3xl font-bold text-gray-900 mb-1" data-testid="stat-open-positions">{openPositions}</p>
+            )}
             <p className="text-gray-700 font-medium text-sm">Posiciones abiertas</p>
-            <p className="text-gray-400 text-xs mt-0.5">Listas para matching</p>
+            <p className="text-gray-400 text-xs mt-0.5">
+              {!loading && openPositions === 0 ? 'Creá la primera posición' : 'Listas para matching'}
+            </p>
           </Link>
 
           <Link

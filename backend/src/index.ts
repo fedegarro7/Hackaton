@@ -10,6 +10,7 @@ import talentRoutes from './routes/talent.routes';
 import positionRoutes from './routes/position.routes';
 import matchRoutes from './routes/match.routes';
 import searchRoutes from './routes/search.routes';
+import dashboardRoutes from './routes/dashboard.routes';
 
 const app = express();
 const PORT = process.env.PORT ?? 3001;
@@ -26,6 +27,7 @@ app.use('/api/talents', talentRoutes);
 app.use('/api/positions', positionRoutes);
 app.use('/api/matches', matchRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
