@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db/schema';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, type AuthRequest } from '../middleware/auth.middleware';
 import { matchCandidatesToPosition } from '../services/ai.service';
 import type { Talent, Position } from '../types';
 
@@ -42,6 +42,39 @@ router.post('/:positionId', authenticate, async (req, res) => {
     res.json({ data: matches, total: matches.length });
   } catch (err) {
     res.status(500).json({ error: 'Matching failed', details: (err as Error).message });
+  }
+});
+
+router.post('/:positionId/select/:talentId', authenticate, (req: AuthRequest, res) => {
+  const { positionId, talentId } = req.params;
+
+  try {
+    const selectCandidate = db.transaction(() => {
+      const talent = db.prepare('SELECT id, name, status FROM talents WHERE id = ?').get(talentId) as
+        | { id: string; name: string; status: string } | undefined;
+      const position = db.prepare('SELECT id, title, status FROM positions WHERE id = ?').get(positionId) as
+        | { id: string; title: string; status: string } | undefined;
+
+      if (!talent) throw Object.assign(new Error('Talento no encontrado'), { status: 404 });
+      if (!position) throw Object.assign(new Error('Posición no encontrada'), { status: 404 });
+      if (talent.status === 'assigned') throw Object.assign(
+        new Error(`El talento "${talent.name}" ya está asignado a otra posición`), { status: 409 }
+      );
+      if (position.status === 'covered') throw Object.assign(
+        new Error(`La posición "${position.title}" ya está cubierta`), { status: 409 }
+      );
+
+      db.prepare('UPDATE talents SET status = ? WHERE id = ?').run('assigned', talentId);
+      db.prepare('UPDATE positions SET status = ? WHERE id = ?').run('covered', positionId);
+
+      return { talentName: talent.name, positionTitle: position.title };
+    });
+
+    const result = selectCandidate();
+    res.json({ success: true, ...result });
+  } catch (err) {
+    const error = err as Error & { status?: number };
+    res.status(error.status ?? 500).json({ error: error.message });
   }
 });
 

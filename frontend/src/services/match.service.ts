@@ -60,3 +60,13 @@ export async function runMatch(positionId: string): Promise<CandidateMatch[]> {
   const { data } = await api.post<{ data: BackendMatch[]; total: number }>(`/api/matches/${positionId}`);
   return data.data.map(toFrontMatch);
 }
+
+export async function selectCandidate(
+  positionId: string,
+  talentId: string
+): Promise<{ talentName: string; positionTitle: string }> {
+  const { data } = await api.post<{ success: boolean; talentName: string; positionTitle: string }>(
+    `/api/matches/${positionId}/select/${talentId}`
+  );
+  return data;
+}
