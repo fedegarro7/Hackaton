@@ -38,6 +38,14 @@ export function StatusBadge({ status }: { status: TalentStatus }) {
       </span>
     );
   }
+  if (status === 'Inactivo') {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-500 border border-gray-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+        Inactivo
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
       <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -211,20 +219,27 @@ export function SelectFilter({
   options,
   placeholder,
   testId,
+  label,
 }: {
   value: string;
   onChange: (v: string) => void;
   options: string[];
+  label?: string;
   placeholder?: string;
   testId?: string;
 }) {
   return (
-    <div className="relative">
+    <div className="relative flex items-center gap-0 rounded-xl border border-gray-200 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-violet-500/30 focus-within:border-violet-400 transition">
+      {label && (
+        <span className="pl-3 text-xs text-gray-400 whitespace-nowrap select-none">
+          {label}:
+        </span>
+      )}
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
-        className={`appearance-none pl-3 pr-8 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition cursor-pointer ${
+        className={`appearance-none ${label ? 'pl-1.5' : 'pl-3'} pr-8 py-2.5 text-sm bg-transparent text-gray-700 focus:outline-none cursor-pointer ${
           value === '' ? 'text-gray-400' : 'text-gray-700'
         }`}
       >
