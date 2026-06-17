@@ -6,6 +6,8 @@ import UserModal from './UserModal';
 import ChatWidget from '../chat/ChatWidget';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { DemoProvider, useDemo } from '../demo/DemoContext';
+import DemoPlayer from '../demo/DemoPlayer';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -66,6 +68,21 @@ export default function AppLayout({ children }: AppLayoutProps) {
       />
 
       <ChatWidget />
+      <DemoPlayerPortal />
     </div>
+  );
+}
+
+function DemoPlayerPortal() {
+  const { demoActive, stopDemo } = useDemo();
+  if (!demoActive) return null;
+  return <DemoPlayer onStop={stopDemo} />;
+}
+
+export function AppLayoutWithDemo({ children }: AppLayoutProps) {
+  return (
+    <DemoProvider>
+      <AppLayout>{children}</AppLayout>
+    </DemoProvider>
   );
 }

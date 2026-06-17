@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import TalentPage from './pages/TalentPage';
@@ -7,12 +7,19 @@ import PositionsPage from './pages/PositionsPage';
 import PositionDetailPage from './pages/PositionDetailPage';
 import MatchPage from './pages/MatchPage';
 import AIJourneyPage from './pages/AIJourneyPage';
-import AppLayout from './components/layout/AppLayout';
+import { AppLayoutWithDemo } from './components/layout/AppLayout';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import { getToken } from './services/api';
 
-function PrivateRoute({ children }: { children: React.ReactNode }) {
-  return getToken() ? <AppLayout>{children}</AppLayout> : <Navigate to="/login" replace />;
+// Single shared layout — mounts once, never unmounts on route changes.
+// This is required for features like DemoPlayer that must survive navigation.
+function PrivateLayout() {
+  if (!getToken()) return <Navigate to="/login" replace />;
+  return (
+    <AppLayoutWithDemo>
+      <Outlet />
+    </AppLayoutWithDemo>
+  );
 }
 
 export default function App() {
@@ -21,13 +28,15 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
-        <Route path="/talent" element={<PrivateRoute><TalentPage /></PrivateRoute>} />
-        <Route path="/talent/:id" element={<PrivateRoute><TalentDetailPage /></PrivateRoute>} />
-        <Route path="/positions" element={<PrivateRoute><PositionsPage /></PrivateRoute>} />
-        <Route path="/positions/:id" element={<PrivateRoute><PositionDetailPage /></PrivateRoute>} />
-        <Route path="/positions/:id/match" element={<PrivateRoute><MatchPage /></PrivateRoute>} />
-        <Route path="/ai-journey" element={<PrivateRoute><AIJourneyPage /></PrivateRoute>} />
+        <Route element={<PrivateLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/talent" element={<TalentPage />} />
+          <Route path="/talent/:id" element={<TalentDetailPage />} />
+          <Route path="/positions" element={<PositionsPage />} />
+          <Route path="/positions/:id" element={<PositionDetailPage />} />
+          <Route path="/positions/:id/match" element={<MatchPage />} />
+          <Route path="/ai-journey" element={<AIJourneyPage />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
