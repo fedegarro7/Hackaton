@@ -1,4 +1,4 @@
-// US02: Registrar talento (interno/externo)
+﻿// US02: Registrar talento (interno/externo)
 // US06: Editar estado y datos de un talento
 // US04: Filtrar pool por skill, seniority, origen, disponibilidad
 // US12: Ingesta de talento desde CV/LinkedIn (IA)
@@ -29,6 +29,7 @@ export default function TalentPage() {
   const [filterOrigins, setFilterOrigins] = useState<string[]>([]);
   const [filterStatus, setFilterStatus] = useState('');
   const [panelOpen, setPanelOpen] = useState(false);
+  const [editTalent, setEditTalent] = useState<TalentProfile | null>(null);
 
   // AI conversational search
   const [aiQuery, setAiQuery] = useState('');
@@ -50,11 +51,9 @@ export default function TalentPage() {
       setAiSearching(false);
     }
   };
-  const [editTalent, setEditTalent] = useState<TalentProfile | null>(null);
 
   useEffect(() => {
     setLoading(true);
-    // Pasar filtros de valor único al backend; multi-select se aplica en cliente
     fetchTalents({
       q: search || undefined,
       origin: filterOrigins.length === 1 ? filterOrigins[0] : undefined,
@@ -77,11 +76,8 @@ export default function TalentPage() {
   const originOptions = ['Interno', 'Externo'];
 
   const filtered = talents.filter((t) => {
-    // search, origin (1 valor) y status ya vienen filtrados del backend
-    // cliente filtra multi-select de skills y seniority
     const matchSkill = filterSkills.length === 0 || t.skills.some((s) => filterSkills.includes(s.name));
     const matchSeniority = filterSeniorities.length === 0 || filterSeniorities.includes(t.seniority);
-    // si hay múltiples orígenes seleccionados, filtrar en cliente
     const matchOrigin = filterOrigins.length <= 1 || filterOrigins.includes(t.origin);
     const matchStatus = filterStatus === 'Todos' || t.status === filterStatus;
     return matchSkill && matchSeniority && matchOrigin && matchStatus;
