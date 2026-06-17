@@ -115,10 +115,15 @@ export default function UserModal({ open, onClose, user }: UserModalProps) {
           className="px-6 py-4 bg-gradient-to-r from-blue-50 to-indigo-50 flex items-center gap-4"
         >
           <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-white text-xl font-bold flex-shrink-0 select-none">
-            {(user?.email?.split('@')[0].slice(0, 2) ?? 'U').toUpperCase()}
+            {user?.name
+              ? user.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
+              : (user?.email?.split('@')[0].slice(0, 2) ?? 'U').toUpperCase()}
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-gray-800 truncate">{user?.email ?? ''}</p>
+            {user?.name && (
+              <p className="font-bold text-gray-900 truncate">{user.name}</p>
+            )}
+            <p className="font-semibold text-gray-600 truncate text-sm">{user?.email ?? ''}</p>
             <p className="text-sm text-blue-600 capitalize">
               {user?.role?.replace('_', ' ') ?? ''}
             </p>
@@ -149,6 +154,20 @@ export default function UserModal({ open, onClose, user }: UserModalProps) {
         <div className="px-6 py-5">
           {tab === 'profile' && (
             <div className="space-y-4">
+              {user?.name && (
+                <div>
+                  <label htmlFor="profile-name" className="block text-sm font-medium text-gray-700 mb-1">
+                    Nombre
+                  </label>
+                  <input
+                    id="profile-name"
+                    type="text"
+                    value={user.name}
+                    disabled
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 bg-gray-50 text-gray-500 text-sm cursor-not-allowed"
+                  />
+                </div>
+              )}
               <div>
                 <label htmlFor="profile-email" className="block text-sm font-medium text-gray-700 mb-1">
                   Email

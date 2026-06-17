@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Mail, Sparkles, Pencil } from 'lucide-react';
 import { fetchTalentById, updateTalentStatus } from '../services/talent.service';
 import type { TalentProfile } from '../data/talentDesignData';
-import { Avatar, OriginBadge, SkillChip } from '../components/talent/DesignUI';
+import { Avatar, OriginBadge, SkillChip, StatusBadge } from '../components/talent/DesignUI';
 import { TalentFormPanel, StatusDropdown } from './TalentPage';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 
@@ -11,7 +11,7 @@ export default function TalentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const user = useCurrentUser();
-  const isAdmin = user?.role === 'admin';
+  const canMutateTalent = user?.role === 'admin' || user?.role === 'hr';
 
   const [talent, setTalent] = useState<TalentProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,8 +89,11 @@ export default function TalentDetailPage() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <StatusDropdown current={talent.status} onChange={handleStatusChange} />
-              {isAdmin && (
+              {canMutateTalent
+                ? <StatusDropdown current={talent.status} onChange={handleStatusChange} />
+                : <StatusBadge status={talent.status} />
+              }
+              {canMutateTalent && (
                 <button
                   onClick={() => setEditOpen(true)}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:border-violet-400 hover:text-violet-700 transition-colors"
@@ -130,7 +133,7 @@ export default function TalentDetailPage() {
 
       </div>
 
-      {editOpen && isAdmin && (
+      {editOpen && canMutateTalent && (
         <TalentFormPanel
           initialTalent={talent}
           onClose={() => setEditOpen(false)}

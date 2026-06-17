@@ -31,3 +31,13 @@ export function requireRole(role: string) {
     next();
   };
 }
+
+export function requireAnyRole(...roles: string[]) {
+  return (req: AuthRequest, res: Response, next: NextFunction): void => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      res.status(403).json({ error: 'Insufficient permissions' });
+      return;
+    }
+    next();
+  };
+}

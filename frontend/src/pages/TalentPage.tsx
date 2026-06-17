@@ -20,8 +20,12 @@ import {
 } from '../components/talent/DesignUI';
 import { fetchTalents, createTalent, updateTalent, ingestTalentFromText, deleteTalent, generateInterview } from '../services/talent.service';
 import { conversationalSearch } from '../services/search.service';
+import { useCurrentUser } from '../hooks/useCurrentUser';
 
 export default function TalentPage() {
+  const currentUser = useCurrentUser();
+  const canMutateTalent = currentUser?.role === 'admin' || currentUser?.role === 'hr';
+
   const [talents, setTalents] = useState<TalentProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -113,14 +117,16 @@ export default function TalentPage() {
               {talents.length} profesionales registrados
             </p>
           </div>
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition-all"
-            style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
-          >
-            <Plus size={16} />
-            Agregar talento
-          </button>
+          {canMutateTalent && (
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition-all"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+            >
+              <Plus size={16} />
+              Agregar talento
+            </button>
+          )}
         </div>
 
         {/* Filters */}
@@ -271,7 +277,7 @@ export default function TalentPage() {
         </div>
       </div>
 
-      {panelOpen && (
+      {panelOpen && canMutateTalent && (
         <TalentFormPanel
           initialTalent={editTalent ?? undefined}
           onClose={closePanel}

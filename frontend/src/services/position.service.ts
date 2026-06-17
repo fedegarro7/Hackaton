@@ -6,6 +6,7 @@ interface BackendPosition {
   requiredSkills: { name: string; level: string }[];
   status: 'open' | 'in-progress' | 'covered';
   projectManagerId: string; createdAt: string;
+  managerName?: string; managerEmail?: string;
 }
 
 /** Detailed position used by the detail view (includes description and dates). */
@@ -32,6 +33,9 @@ function toFront(p: BackendPosition): Position {
     seniority: 'Senior',
     requiredSkills: p.requiredSkills.map(s => s.name),
     status: statusToFront[p.status] ?? 'Abierta',
+    projectManagerId: p.projectManagerId,
+    managerName: p.managerName,
+    managerEmail: p.managerEmail,
   };
 }
 
@@ -45,12 +49,24 @@ function toDetail(p: BackendPosition): PositionDetail {
   };
 }
 
+export interface FetchPositionsParams {
+  status?: PositionStatus;
+  managerId?: string;
+  mine?: boolean;
+}
+
 /**
- * Fetches positions, optionally filtered by status on the backend.
- * @param status Optional front-end status to filter by (maps to backend value).
+ * Fetches positions with optional filters.
  */
-export async function fetchPositions(status?: PositionStatus): Promise<Position[]> {
-  const params = status ? { status: statusToBack[status] } : undefined;
+export async function fetchPositions(statusOrParams?: PositionStatus | FetchPositionsParams): Promise<Position[]> {
+  let params: Record<string, string> = {};
+  if (typeof statusOrParams === 'string') {
+    params.status = statusToBack[statusOrParams];
+  } else if (statusOrParams) {
+    if (statusOrParams.status) params.status = statusToBack[statusOrParams.status];
+    if (statusOrParams.managerId) params.managerId = statusOrParams.managerId;
+    if (statusOrParams.mine) params.mine = 'true';
+  }
   const { data } = await api.get<{ data: BackendPosition[] }>('/api/positions', { params });
   return data.data.map(toFront);
 }
