@@ -106,6 +106,92 @@ DESCRIPTION: ${description}`,
   return JSON.parse(response.choices[0].message.content ?? '{}');
 }
 
+// --- Agente con tool-calling (function calling) -------------------------------
+
+export interface AgentToolset {
+  buscar_talentos: (args: { skill?: string; seniority?: string; estado?: string; origen?: string }) => unknown;
+  estadisticas_pool: () => unknown;
+}
+
+const AGENT_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
+  {
+    type: 'function',
+    function: {
+      name: 'buscar_talentos',
+      description: 'Busca talentos en el pool filtrando por skill, seniority, estado y/u origen. Devuelve la lista de talentos que coinciden.',
+      parameters: {
+        type: 'object',
+        properties: {
+          skill: { type: 'string', description: 'Skill requerida, ej: React, Java, AWS' },
+          seniority: { type: 'string', enum: ['junior', 'semi-senior', 'senior', 'lead', 'principal'] },
+          estado: { type: 'string', enum: ['disponible', 'asignado', 'inactivo'] },
+          origen: { type: 'string', enum: ['interno', 'externo'] },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'estadisticas_pool',
+      description: 'Devuelve estadísticas agregadas del pool: cantidad de talentos por estado y posiciones abiertas.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+];
+
+/**
+ * Agente conversacional que decide qué herramientas (read-only) ejecutar para
+ * responder. Devuelve la respuesta final en lenguaje natural + la traza de tools usadas.
+ */
+export async function runAssistantAgent(
+  query: string,
+  exec: AgentToolset
+): Promise<{ answer: string; toolsUsed: Array<{ name: string; args: unknown }> }> {
+  const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+    {
+      role: 'system',
+      content:
+        'Eres un asistente de talento IT con acceso a herramientas para consultar el pool. ' +
+        'Usá las herramientas para responder con datos reales (no inventes talentos). ' +
+        'Respondé en español, claro y conciso, mencionando a las personas por su nombre cuando corresponda. Máximo 4 oraciones.',
+    },
+    { role: 'user', content: query },
+  ];
+
+  const toolsUsed: Array<{ name: string; args: unknown }> = [];
+
+  for (let step = 0; step < 5; step++) {
+    const response = await client.chat.completions.create({
+      model: DEPLOYMENT,
+      messages,
+      tools: AGENT_TOOLS,
+      tool_choice: 'auto',
+    });
+
+    const msg = response.choices[0].message;
+
+    if (msg.tool_calls && msg.tool_calls.length > 0) {
+      messages.push(msg);
+      for (const call of msg.tool_calls) {
+        if (call.type !== 'function') continue;
+        const args = JSON.parse(call.function.arguments || '{}');
+        const result =
+          call.function.name === 'buscar_talentos'
+            ? exec.buscar_talentos(args)
+            : exec.estadisticas_pool();
+        toolsUsed.push({ name: call.function.name, args });
+        messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
+      }
+      continue;
+    }
+
+    return { answer: msg.content ?? '', toolsUsed };
+  }
+
+  return { answer: 'No pude completar la consulta con las herramientas disponibles.', toolsUsed };
+}
+
 export async function streamAssistantResponse(query: string, talents: Talent[]) {
   return client.chat.completions.create({
     model: DEPLOYMENT,

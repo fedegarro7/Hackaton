@@ -56,6 +56,17 @@ function toFront(t: BackendTalent): TalentProfile {
   };
 }
 
+export interface AgentResult {
+  answer: string;
+  toolsUsed: Array<{ name: string; args: Record<string, unknown> }>;
+}
+
+/** Asistente agéntico: grok-4.3 decide qué herramientas ejecutar y responde. */
+export async function runAgent(query: string): Promise<AgentResult> {
+  const { data } = await api.post<AgentResult>('/api/search/agent', { query });
+  return { answer: data.answer ?? '', toolsUsed: data.toolsUsed ?? [] };
+}
+
 export async function conversationalSearch(
   query: string
 ): Promise<Array<{ talent: TalentProfile; relevance: string }>> {
