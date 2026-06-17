@@ -75,6 +75,18 @@ export async function ingestTalentFromText(text: string): Promise<{
   return data;
 }
 
+export async function ingestTalentFromFile(file: File): Promise<{
+  name?: string; email?: string; role?: string;
+  seniority?: string; skills?: { name: string; level: string }[]; summary?: string;
+}> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const { data } = await api.post('/api/talents/ingest-file', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
 export async function generateInterview(talentId: string): Promise<{
   questions: Array<{ category: string; question: string; why: string }>;
   improvements: Array<{ area: string; recommendation: string }>;

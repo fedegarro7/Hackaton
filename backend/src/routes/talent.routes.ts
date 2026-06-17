@@ -1,9 +1,32 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import multer from 'multer';
+import mammoth from 'mammoth';
 import db from '../db/schema';
 import { authenticate, requireAnyRole } from '../middleware/auth.middleware';
 import { ingestTalentFromText, generateInterviewGuide } from '../services/ai.service';
 import type { Talent, Skill } from '../types';
+
+// ── Config ────────────────────────────────────────────────────────────────────
+const FILE_UPLOAD_MAX_BYTES = parseInt(process.env.FILE_UPLOAD_MAX_BYTES ?? String(10 * 1024 * 1024), 10);
+const ALLOWED_MIME_TYPES = new Set([
+  'text/plain',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+const ALLOWED_EXTENSIONS = new Set(['.txt', '.docx']);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: FILE_UPLOAD_MAX_BYTES },
+  fileFilter: (_req, file, cb) => {
+    const ext = '.' + file.originalname.split('.').pop()?.toLowerCase();
+    if (ALLOWED_MIME_TYPES.has(file.mimetype) || ALLOWED_EXTENSIONS.has(ext)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Solo se permiten archivos .txt o .docx'));
+    }
+  },
+});
 
 const router = Router();
 
@@ -53,6 +76,60 @@ router.post('/ingest', authenticate, requireAnyRole('admin', 'hr'), async (req, 
     res.status(500).json({ error: 'AI ingestion failed', details: (err as Error).message });
   }
 });
+
+// POST /api/talents/ingest-file — sube un archivo .docx o .txt, extrae texto y llama a la IA
+router.post(
+  '/ingest-file',
+  authenticate,
+  requireAnyRole('admin', 'hr'),
+  (req, res, next) => {
+    upload.single('file')(req, res, (err) => {
+      if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+        res.status(413).json({
+          error: `El archivo supera el tamaño máximo permitido de ${Math.round(FILE_UPLOAD_MAX_BYTES / (1024 * 1024))} MB.`,
+        });
+        return;
+      }
+      if (err) {
+        res.status(400).json({ error: (err as Error).message });
+        return;
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    if (!req.file) {
+      res.status(400).json({ error: 'Se requiere un archivo (.docx o .txt).' });
+      return;
+    }
+
+    let text = '';
+    try {
+      const ext = req.file.originalname.split('.').pop()?.toLowerCase();
+      if (ext === 'docx') {
+        const result = await mammoth.extractRawText({ buffer: req.file.buffer });
+        text = result.value;
+      } else {
+        text = req.file.buffer.toString('utf-8');
+      }
+    } catch (err) {
+      res.status(422).json({ error: 'No se pudo leer el archivo.', details: (err as Error).message });
+      return;
+    }
+
+    if (!text.trim()) {
+      res.status(422).json({ error: 'El archivo está vacío o no contiene texto legible.' });
+      return;
+    }
+
+    try {
+      const extracted = await ingestTalentFromText(text);
+      res.json(extracted);
+    } catch (err) {
+      res.status(500).json({ error: 'Error al procesar con IA.', details: (err as Error).message });
+    }
+  },
+);
 
 router.post('/:id/interview', authenticate, async (req, res) => {
   const row = db.prepare('SELECT * FROM talents WHERE id = ?').get(req.params.id) as Record<string, unknown> | undefined;
