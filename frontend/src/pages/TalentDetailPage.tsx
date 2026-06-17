@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Mail, Sparkles, Pencil } from 'lucide-react';
 import { fetchTalentById, updateTalentStatus } from '../services/talent.service';
 import type { TalentProfile } from '../data/talentDesignData';
-import { Avatar, StatusBadge, OriginBadge, SkillChip } from '../components/talent/DesignUI';
+import { Avatar, OriginBadge, SkillChip } from '../components/talent/DesignUI';
 import { TalentFormPanel, StatusDropdown } from './TalentPage';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 

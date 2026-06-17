@@ -5,7 +5,7 @@
 // US14: Búsqueda conversacional (IA)
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2 } from 'lucide-react';
+import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2, ClipboardList, LightbulbIcon, HelpCircle } from 'lucide-react';
 import {
   type TalentProfile,
   type TalentStatus,
@@ -18,7 +18,7 @@ import {
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, InputField,
 } from '../components/talent/DesignUI';
-import { fetchTalents, createTalent, updateTalent, ingestTalentFromText, deleteTalent } from '../services/talent.service';
+import { fetchTalents, createTalent, updateTalent, ingestTalentFromText, deleteTalent, generateInterview } from '../services/talent.service';
 import { conversationalSearch } from '../services/search.service';
 
 export default function TalentPage() {
@@ -31,6 +31,9 @@ export default function TalentPage() {
   const [filterStatus, setFilterStatus] = useState<string[]>([]);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editTalent, setEditTalent] = useState<TalentProfile | null>(null);
+
+  // Interview modal
+  const [interviewTalent, setInterviewTalent] = useState<TalentProfile | null>(null);
 
   // AI conversational search
   const [aiQuery, setAiQuery] = useState('');
@@ -218,6 +221,7 @@ export default function TalentPage() {
                     key={talent.id}
                     talent={talent}
                     relevance={relevance}
+                    onInterview={() => setInterviewTalent(talent)}
                   />
                 ))}
               </div>
@@ -255,6 +259,7 @@ export default function TalentPage() {
               <TalentCard
                 key={talent.id}
                 talent={talent}
+                onInterview={() => setInterviewTalent(talent)}
               />
             ))
           ) : (
@@ -272,6 +277,10 @@ export default function TalentPage() {
           onClose={closePanel}
           onSuccess={handlePanelSuccess}
         />
+      )}
+
+      {interviewTalent && (
+        <InterviewModal talent={interviewTalent} onClose={() => setInterviewTalent(null)} />
       )}
     </div>
   );
@@ -338,9 +347,11 @@ export function StatusDropdown({
 
 function TalentCard({
   talent,
-  relevance
+  onInterview,
+  relevance,
 }: {
   talent: TalentProfile;
+  onInterview: () => void;
   relevance?: string;
 }) {
   const navigate = useNavigate();
@@ -370,7 +381,7 @@ function TalentCard({
         {talent.source && <span className="text-xs text-gray-400">{talent.source}</span>}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5 mb-4">
         {talent.skills.slice(0, 4).map((skill) => (
           <SkillChip key={skill.name} skill={skill} />
         ))}
@@ -378,12 +389,133 @@ function TalentCard({
           <span className="text-xs text-gray-400 self-center">+{talent.skills.length - 4}</span>
         )}
       </div>
+
+      <button
+        onClick={(e) => { e.stopPropagation(); onInterview(); }}
+        className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 transition-colors"
+      >
+        <Sparkles size={11} />
+        Generar entrevista
+      </button>
+
       {relevance && (
         <div className="mt-3 pt-3 border-t border-violet-100 flex items-start gap-1.5">
           <Sparkles size={11} className="text-violet-400 mt-0.5 flex-shrink-0" />
           <p className="text-xs text-violet-700 leading-relaxed">{relevance}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+const CATEGORY_COLORS: Record<string, string> = {
+  'Técnica': 'bg-blue-50 text-blue-700 border-blue-200',
+  'Soft Skills': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  'Experiencia': 'bg-amber-50 text-amber-700 border-amber-200',
+  'Resolución de problemas': 'bg-violet-50 text-violet-700 border-violet-200',
+};
+
+function InterviewModal({ talent, onClose }: { talent: TalentProfile; onClose: () => void }) {
+  const [loading, setLoading] = useState(true);
+  const [guide, setGuide] = useState<{
+    questions: Array<{ category: string; question: string; why: string }>;
+    improvements: Array<{ area: string; recommendation: string }>;
+  } | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    generateInterview(talent.id)
+      .then(setGuide)
+      .catch(() => setError('Error al generar la guía. Intentá de nuevo.'))
+      .finally(() => setLoading(false));
+  }, [talent.id]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+      <div
+        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col"
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}>
+              <ClipboardList size={16} className="text-white" />
+            </div>
+            <div>
+              <p className="font-semibold text-gray-900 text-sm">Guía de entrevista</p>
+              <p className="text-xs text-gray-500">{talent.name} · {talent.seniority} · {talent.role}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition">
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          {loading && (
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-violet-400">
+              <Loader2 size={28} className="animate-spin" />
+              <p className="text-sm">grok-4.3 generando guía personalizada...</p>
+            </div>
+          )}
+          {error && (
+            <p className="text-sm text-red-500 text-center py-8">{error}</p>
+          )}
+          {!loading && guide && (
+            <div className="space-y-6">
+              {/* Questions */}
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <HelpCircle size={15} className="text-violet-500" />
+                  <h3 className="text-sm font-semibold text-gray-800">Preguntas clave</h3>
+                  <span className="text-xs text-gray-400">({guide.questions.length})</span>
+                </div>
+                <div className="space-y-3">
+                  {guide.questions.map((q, i) => (
+                    <div key={i} className="rounded-xl border border-gray-100 bg-gray-50/50 p-4">
+                      <div className="flex items-start gap-3">
+                        <span className="w-5 h-5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                          {i + 1}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${CATEGORY_COLORS[q.category] ?? 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                              {q.category}
+                            </span>
+                          </div>
+                          <p className="text-sm text-gray-800 font-medium leading-snug">{q.question}</p>
+                          <p className="text-xs text-gray-400 mt-1 leading-relaxed">{q.why}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Improvements */}
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <LightbulbIcon size={15} className="text-amber-500" />
+                  <h3 className="text-sm font-semibold text-gray-800">Áreas de mejora recomendadas</h3>
+                </div>
+                <div className="space-y-2.5">
+                  {guide.improvements.map((imp, i) => (
+                    <div key={i} className="rounded-xl border border-amber-100 bg-amber-50/50 p-4">
+                      <p className="text-xs font-semibold text-amber-700 mb-1">{imp.area}</p>
+                      <p className="text-xs text-gray-600 leading-relaxed">{imp.recommendation}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <p className="text-[10px] text-gray-300 text-center pt-2">Generado por grok-4.3 vía Azure AI Foundry</p>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

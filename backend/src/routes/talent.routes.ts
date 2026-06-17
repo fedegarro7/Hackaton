@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import db from '../db/schema';
 import { authenticate } from '../middleware/auth.middleware';
-import { ingestTalentFromText } from '../services/ai.service';
+import { ingestTalentFromText, generateInterviewGuide } from '../services/ai.service';
 import type { Talent, Skill } from '../types';
 
 const router = Router();
@@ -51,6 +51,17 @@ router.post('/ingest', authenticate, async (req, res) => {
     res.json(extracted);
   } catch (err) {
     res.status(500).json({ error: 'AI ingestion failed', details: (err as Error).message });
+  }
+});
+
+router.post('/:id/interview', authenticate, async (req, res) => {
+  const row = db.prepare('SELECT * FROM talents WHERE id = ?').get(req.params.id) as Record<string, unknown> | undefined;
+  if (!row) { res.status(404).json({ error: 'Talent not found' }); return; }
+  try {
+    const guide = await generateInterviewGuide(parseTalent(row));
+    res.json(guide);
+  } catch (err) {
+    res.status(500).json({ error: 'Interview guide generation failed', details: (err as Error).message });
   }
 });
 
