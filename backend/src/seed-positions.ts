@@ -1,0 +1,403 @@
+import db from './db/schema';
+
+const PM_ID = 'user-pm-001';
+
+const positions = [
+  {
+    id: 'pos-001',
+    title: 'Frontend Developer React — Proyecto Bancario',
+    description: 'Buscamos un frontend senior para liderar el desarrollo de una SPA bancaria de alta disponibilidad. El candidato trabajará en estrecha colaboración con UX y backend para entregar flujos de onboarding y gestión de cuentas.',
+    required_skills_json: JSON.stringify([
+      { name: 'React', level: 'advanced' },
+      { name: 'TypeScript', level: 'intermediate' },
+      { name: 'CSS', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-002',
+    title: 'Backend Python Lead — Plataforma de Pagos',
+    description: 'Se requiere un lead backend Python para diseñar e implementar APIs de pagos en tiempo real con alta concurrencia. Experiencia en FastAPI, PostgreSQL y Redis es mandatoria.',
+    required_skills_json: JSON.stringify([
+      { name: 'Python', level: 'expert' },
+      { name: 'FastAPI', level: 'advanced' },
+      { name: 'PostgreSQL', level: 'advanced' },
+      { name: 'Redis', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-003',
+    title: 'DevOps Engineer — Migración a Kubernetes',
+    description: 'Proyecto de modernización de infraestructura para empresa de telecomunicaciones. Se necesita un DevOps senior que lidere la migración de VMs a clústeres Kubernetes en AWS con zero-downtime.',
+    required_skills_json: JSON.stringify([
+      { name: 'Kubernetes', level: 'advanced' },
+      { name: 'AWS', level: 'advanced' },
+      { name: 'Terraform', level: 'intermediate' },
+      { name: 'Docker', level: 'advanced' },
+    ]),
+    status: 'in-progress',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-004',
+    title: 'Data Engineer — Pipeline de Datos Retail',
+    description: 'Construir y mantener pipelines de datos para plataforma de analytics de cadena retail con 500+ tiendas. El rol implica diseño de ETLs, modelado dimensional y coordinación con equipos de negocio.',
+    required_skills_json: JSON.stringify([
+      { name: 'Python', level: 'advanced' },
+      { name: 'Apache Spark', level: 'intermediate' },
+      { name: 'Airflow', level: 'intermediate' },
+      { name: 'SQL', level: 'advanced' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-005',
+    title: 'Mobile Developer React Native — App de Salud',
+    description: 'Desarrollar nueva funcionalidad para app de telemedicina con +200k usuarios activos. El candidato liderará el módulo de videoconsultas y notificaciones push.',
+    required_skills_json: JSON.stringify([
+      { name: 'React Native', level: 'advanced' },
+      { name: 'TypeScript', level: 'intermediate' },
+      { name: 'Expo', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-006',
+    title: 'Tech Lead Full Stack — Startup Fintech',
+    description: 'Rol híbrido de liderazgo técnico y desarrollo para una fintech en crecimiento. Responsable de decisiones arquitectónicas, code reviews y entrega de features en stack Node.js + React.',
+    required_skills_json: JSON.stringify([
+      { name: 'Node.js', level: 'expert' },
+      { name: 'React', level: 'advanced' },
+      { name: 'TypeScript', level: 'advanced' },
+      { name: 'PostgreSQL', level: 'intermediate' },
+      { name: 'System Design', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-007',
+    title: 'Machine Learning Engineer — Motor de Recomendaciones',
+    description: 'Diseñar e implementar sistema de recomendaciones personalizadas para plataforma de e-commerce. El perfil requiere experiencia en modelos de collaborative filtering y productización de modelos ML.',
+    required_skills_json: JSON.stringify([
+      { name: 'Python', level: 'expert' },
+      { name: 'TensorFlow', level: 'intermediate' },
+      { name: 'MLflow', level: 'intermediate' },
+      { name: 'SQL', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-008',
+    title: 'Cloud Architect — Transformación Digital Gobierno',
+    description: 'Definir arquitectura cloud para migración de sistemas críticos de organismo gubernamental. Trabajo presencial en Buenos Aires requerido. Certificaciones Azure o AWS obligatorias.',
+    required_skills_json: JSON.stringify([
+      { name: 'Azure', level: 'expert' },
+      { name: 'Terraform', level: 'advanced' },
+      { name: 'Microservices', level: 'advanced' },
+      { name: 'System Design', level: 'advanced' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-009',
+    title: 'QA Automation Lead — Producto SaaS',
+    description: 'Liderar la estrategia de testing automatizado para plataforma SaaS B2B con múltiples tenants. El candidato diseñará la suite completa de pruebas E2E, de integración y de carga.',
+    required_skills_json: JSON.stringify([
+      { name: 'Playwright', level: 'advanced' },
+      { name: 'Python', level: 'intermediate' },
+      { name: 'API Testing', level: 'advanced' },
+      { name: 'CI/CD', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-010',
+    title: 'Android Developer Senior — App de Logística',
+    description: 'Desarrollar funcionalidades nativas para app Android usada por 10,000 repartidores. Requiere experiencia en Kotlin, manejo de GPS en background y sincronización offline-first.',
+    required_skills_json: JSON.stringify([
+      { name: 'Kotlin', level: 'advanced' },
+      { name: 'Android', level: 'advanced' },
+      { name: 'Jetpack Compose', level: 'intermediate' },
+      { name: 'Coroutines', level: 'advanced' },
+    ]),
+    status: 'in-progress',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-011',
+    title: 'Backend .NET Senior — Sistema de Seguros',
+    description: 'Modernización de sistema legado de seguros. El candidato migrará módulos de un monolito .NET Framework 4.x a microservicios .NET 8 con Azure Service Bus.',
+    required_skills_json: JSON.stringify([
+      { name: 'C#', level: 'expert' },
+      { name: '.NET', level: 'advanced' },
+      { name: 'SQL Server', level: 'advanced' },
+      { name: 'Azure Service Bus', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-012',
+    title: 'UX/UI Designer Senior — Rediseño de Plataforma',
+    description: 'Liderar el rediseño completo de plataforma de gestión empresarial con 50,000 usuarios. Búsqueda de perfil con experiencia en design systems y validación con usuarios reales.',
+    required_skills_json: JSON.stringify([
+      { name: 'Figma', level: 'expert' },
+      { name: 'User Research', level: 'advanced' },
+      { name: 'Design Systems', level: 'advanced' },
+      { name: 'Prototyping', level: 'advanced' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-013',
+    title: 'iOS Developer — Super App Financiera',
+    description: 'Sumar un iOS developer para el equipo que desarrolla la super app financiera más grande del país. Responsable del módulo de inversiones y billetera digital.',
+    required_skills_json: JSON.stringify([
+      { name: 'Swift', level: 'advanced' },
+      { name: 'SwiftUI', level: 'intermediate' },
+      { name: 'iOS', level: 'advanced' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-014',
+    title: 'SRE — Plataforma de Streaming',
+    description: 'Asegurar la confiabilidad de una plataforma de streaming con picos de 500k usuarios concurrentes. Responsable de SLOs, alertas, post-mortems y mejora continua de la infraestructura.',
+    required_skills_json: JSON.stringify([
+      { name: 'Kubernetes', level: 'advanced' },
+      { name: 'Prometheus', level: 'advanced' },
+      { name: 'Grafana', level: 'intermediate' },
+      { name: 'Incident Management', level: 'advanced' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-015',
+    title: 'Scrum Master — Equipo de Producto Digital',
+    description: 'Facilitar un equipo de 8 personas (devs + QA + diseño) en proyecto de transformación digital para empresa de medios. Requiere certificación CSM o PSM y experiencia con equipos remotos.',
+    required_skills_json: JSON.stringify([
+      { name: 'Scrum', level: 'advanced' },
+      { name: 'Facilitation', level: 'advanced' },
+      { name: 'Jira', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-016',
+    title: 'Data Scientist — Modelos de Riesgo Crediticio',
+    description: 'Desarrollar y mantener modelos de scoring para evaluación de crédito en fintech. El perfil debe tener experiencia en modelos supervisados, validación regulatoria y explicabilidad de modelos.',
+    required_skills_json: JSON.stringify([
+      { name: 'Python', level: 'advanced' },
+      { name: 'scikit-learn', level: 'advanced' },
+      { name: 'Statistics', level: 'advanced' },
+      { name: 'SQL', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-017',
+    title: 'Backend Go — Microservicios de Alta Concurrencia',
+    description: 'Construir microservicios de procesamiento de transacciones en Go para plataforma de pagos con SLA de 99.99%. El perfil requiere experiencia en concurrencia, Kafka y optimización de latencia.',
+    required_skills_json: JSON.stringify([
+      { name: 'Go', level: 'advanced' },
+      { name: 'Kafka', level: 'intermediate' },
+      { name: 'PostgreSQL', level: 'intermediate' },
+      { name: 'Docker', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-018',
+    title: 'Frontend Angular Senior — Portal Corporativo',
+    description: 'Desarrollo de portal de autogestión para empleados de corporación con 20,000 trabajadores. El candidato liderará el frontend en Angular 17 con microfrontends y autenticación federada.',
+    required_skills_json: JSON.stringify([
+      { name: 'Angular', level: 'advanced' },
+      { name: 'TypeScript', level: 'advanced' },
+      { name: 'RxJS', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-019',
+    title: 'Platform Engineer — Infraestructura GitOps',
+    description: 'Construir plataforma interna de developer experience basada en GitOps para equipo de 80 ingenieros. Requiere experiencia en ArgoCD, Kubernetes multi-cluster y self-service tooling.',
+    required_skills_json: JSON.stringify([
+      { name: 'Kubernetes', level: 'expert' },
+      { name: 'ArgoCD', level: 'advanced' },
+      { name: 'Terraform', level: 'advanced' },
+      { name: 'GitOps', level: 'advanced' },
+      { name: 'Helm', level: 'advanced' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-020',
+    title: 'Product Manager Senior — Plataforma de Talento',
+    description: 'Liderar la estrategia de producto de una plataforma de gestión de talento en crecimiento. El PM trabajará con stakeholders de negocio, UX y engineering para definir roadmap y métricas de éxito.',
+    required_skills_json: JSON.stringify([
+      { name: 'Product Strategy', level: 'advanced' },
+      { name: 'Agile', level: 'advanced' },
+      { name: 'Data Analysis', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-021',
+    title: 'Cybersecurity Analyst — Red Team',
+    description: 'Realizar pruebas de penetración y evaluaciones de seguridad para clientes de banca y gobierno. El perfil requiere certificación OSCP o equivalente y experiencia con herramientas de ethical hacking.',
+    required_skills_json: JSON.stringify([
+      { name: 'Penetration Testing', level: 'advanced' },
+      { name: 'OWASP', level: 'advanced' },
+      { name: 'Python', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-022',
+    title: 'Full Stack Developer — Plataforma E-learning',
+    description: 'Sumar un full stack para plataforma e-learning en crecimiento con 100k estudiantes. Stack: React + Django. El candidato desarrollará módulos de evaluaciones adaptativas y gamificación.',
+    required_skills_json: JSON.stringify([
+      { name: 'React', level: 'intermediate' },
+      { name: 'Python', level: 'intermediate' },
+      { name: 'Django', level: 'intermediate' },
+      { name: 'PostgreSQL', level: 'basic' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-023',
+    title: 'Backend Java Senior — Sistema de Logística',
+    description: 'Desarrollar nuevos módulos para sistema de gestión de flota y logística de última milla. El candidato integrará APIs de terceros (Google Maps, Waze) y trabajará con eventos de Kafka.',
+    required_skills_json: JSON.stringify([
+      { name: 'Java', level: 'advanced' },
+      { name: 'Spring Boot', level: 'advanced' },
+      { name: 'Kafka', level: 'intermediate' },
+      { name: 'MySQL', level: 'intermediate' },
+    ]),
+    status: 'in-progress',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-024',
+    title: 'ML Engineer Senior — NLP para Atención al Cliente',
+    description: 'Construir sistema de clasificación automática de tickets de soporte usando LLMs y fine-tuning. El perfil debe tener experiencia en Hugging Face, embeddings y despliegue de modelos en producción.',
+    required_skills_json: JSON.stringify([
+      { name: 'Python', level: 'expert' },
+      { name: 'PyTorch', level: 'advanced' },
+      { name: 'MLflow', level: 'intermediate' },
+      { name: 'Azure ML', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-025',
+    title: 'Solutions Architect — Modernización Bancaria',
+    description: 'Rol estratégico para definir la arquitectura de migración de core bancario legacy hacia microservicios cloud-native. Implica trabajo con C-level del cliente y liderazgo de equipo técnico de 15 personas.',
+    required_skills_json: JSON.stringify([
+      { name: 'System Design', level: 'expert' },
+      { name: 'Microservices', level: 'expert' },
+      { name: 'Azure', level: 'advanced' },
+      { name: 'DDD', level: 'advanced' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-026',
+    title: 'Business Analyst — Transformación Proceso de Ventas',
+    description: 'Relevamiento y documentación de procesos de ventas para empresa industrial. El BA trabajará con stakeholders de negocio para definir requerimientos del nuevo CRM y sus integraciones.',
+    required_skills_json: JSON.stringify([
+      { name: 'Requirements Analysis', level: 'advanced' },
+      { name: 'Process Mapping', level: 'advanced' },
+      { name: 'Jira', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-027',
+    title: 'Frontend React Native — App de Delivery',
+    description: 'Refactorizar y extender la app de delivery más usada del país. El candidato trabajará en el módulo de seguimiento en tiempo real, redesign de checkout y notificaciones push.',
+    required_skills_json: JSON.stringify([
+      { name: 'React Native', level: 'advanced' },
+      { name: 'TypeScript', level: 'intermediate' },
+      { name: 'Android', level: 'basic' },
+      { name: 'iOS', level: 'basic' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-028',
+    title: 'Agile Coach — Escala Organizacional SAFe',
+    description: 'Acompañar la implementación de SAFe en empresa de manufactura con 200 personas en IT. El coach facilitará PI Planning, entrenará Scrum Masters y trabajará con la dirección en métricas ágiles.',
+    required_skills_json: JSON.stringify([
+      { name: 'SAFe', level: 'advanced' },
+      { name: 'Agile Coaching', level: 'advanced' },
+      { name: 'Facilitation', level: 'expert' },
+      { name: 'Change Management', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-029',
+    title: 'Backend Node.js Senior — API de Contenidos',
+    description: 'Construir la nueva API de contenidos para medio digital con 2M de visitas mensuales. El candidato diseñará el sistema de caché, búsqueda full-text y entrega de contenido personalizado.',
+    required_skills_json: JSON.stringify([
+      { name: 'Node.js', level: 'advanced' },
+      { name: 'TypeScript', level: 'advanced' },
+      { name: 'PostgreSQL', level: 'intermediate' },
+      { name: 'Redis', level: 'intermediate' },
+    ]),
+    status: 'open',
+    project_manager_id: PM_ID,
+  },
+  {
+    id: 'pos-030',
+    title: 'Data Analyst BI — Sector Farmacéutico',
+    description: 'Construir dashboards y modelos de datos para área comercial de laboratorio farmacéutico. El candidato trabajará con datos de ventas, market share y prescripciones médicas.',
+    required_skills_json: JSON.stringify([
+      { name: 'Power BI', level: 'advanced' },
+      { name: 'SQL', level: 'advanced' },
+      { name: 'Python', level: 'basic' },
+      { name: 'Excel', level: 'advanced' },
+    ]),
+    status: 'covered',
+    project_manager_id: PM_ID,
+  },
+];
+
+const insert = db.prepare(`
+  INSERT OR IGNORE INTO positions (id, title, description, required_skills_json, status, project_manager_id)
+  VALUES (@id, @title, @description, @required_skills_json, @status, @project_manager_id)
+`);
+
+let inserted = 0;
+for (const p of positions) {
+  const result = insert.run(p);
+  if (result.changes > 0) inserted++;
+}
+
+console.log(`✅ Seed posiciones: ${inserted} insertadas (${positions.length - inserted} ya existían) — total definidas: ${positions.length}`);

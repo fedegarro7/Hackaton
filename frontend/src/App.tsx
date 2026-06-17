@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import TalentPage from './pages/TalentPage';
+import TalentDetailPage from './pages/TalentDetailPage';
 import PositionsPage from './pages/PositionsPage';
 import PositionDetailPage from './pages/PositionDetailPage';
 import MatchPage from './pages/MatchPage';
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
         <Route path="/talent" element={<PrivateRoute><TalentPage /></PrivateRoute>} />
+        <Route path="/talent/:id" element={<PrivateRoute><TalentDetailPage /></PrivateRoute>} />
         <Route path="/positions" element={<PrivateRoute><PositionsPage /></PrivateRoute>} />
         <Route path="/positions/:id" element={<PrivateRoute><PositionDetailPage /></PrivateRoute>} />
         <Route path="/positions/:id/match" element={<PrivateRoute><MatchPage /></PrivateRoute>} />

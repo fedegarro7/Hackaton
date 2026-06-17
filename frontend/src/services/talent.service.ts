@@ -114,3 +114,12 @@ export async function updateTalentStatus(id: string, status: TalentStatus): Prom
   const { data } = await api.patch<BackendTalent>(`/api/talents/${id}/status`, { status: statusToBack[status] });
   return toFront(data);
 }
+
+export async function deleteTalent(id: string): Promise<void> {
+  await api.delete(`/api/talents/${id}`);
+}
+
+export async function fetchTalentById(id: string): Promise<TalentProfile> {
+  const { data } = await api.get<BackendTalent>(`/api/talents/${id}`);
+  return toFront(data);
+}
