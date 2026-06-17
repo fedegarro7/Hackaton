@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import db from '../db/schema';
 import { authenticate, type AuthRequest } from '../middleware/auth.middleware';
-import { analyzeJobDescription } from '../services/ai.service';
+import { analyzeJobDescription, detectBiasInDescription } from '../services/ai.service';
 import type { Position } from '../types';
 
 const router = Router();
@@ -44,6 +44,17 @@ router.post('/analyze', authenticate, async (req, res) => {
     res.json(analyzed);
   } catch (err) {
     res.status(500).json({ error: 'AI analysis failed', details: (err as Error).message });
+  }
+});
+
+router.post('/check-bias', authenticate, async (req, res) => {
+  const { description } = req.body as { description: string };
+  if (!description) { res.status(400).json({ error: 'description is required' }); return; }
+  try {
+    const result = await detectBiasInDescription(description);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: 'Bias detection failed', details: (err as Error).message });
   }
 });
 

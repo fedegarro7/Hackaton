@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
+import { streamAssistant } from '../../services/search.service';
 import type { Talent } from '../../types';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -43,35 +44,36 @@ export default function ChatWidget() {
     if (!text || loading) return;
 
     const userMsg: Message = { id: crypto.randomUUID(), role: 'user', text };
-    setMessages(prev => [...prev, userMsg]);
+    const assistantId = crypto.randomUUID();
+    setMessages(prev => [...prev, userMsg, { id: assistantId, role: 'assistant', text: '' }]);
     setQuery('');
     setLoading(true);
 
+    // Fetch structured results (clickable cards) in parallel with the streamed prose.
+    const resultsPromise = api
+      .post<{ results: Array<{ talent: Talent; relevance: string }> }>('/api/search/conversational', { query: text })
+      .then(r => (r.data.results ?? []).map(res => res.talent))
+      .catch(() => [] as Talent[]);
+
     try {
-      const { data } = await api.post<{ results: Array<{ talent: Talent; relevance: string }> }>('/api/search/conversational', { query: text });
-      const talents = (data.results ?? []).map(r => r.talent);
-      const assistantMsg: Message = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        text:
-          talents.length > 0
-            ? `Encontré ${talents.length} talento${talents.length !== 1 ? 's' : ''} que coinciden:`
-            : 'No encontré talentos que coincidan con tu búsqueda. Intentá con otros términos.',
-        results: talents.length > 0 ? talents : undefined,
-      };
-      setMessages(prev => [...prev, assistantMsg]);
+      await streamAssistant(text, chunk => {
+        setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, text: m.text + chunk } : m)));
+      });
     } catch {
-      setMessages(prev => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          text: 'Hubo un error al procesar tu consulta. Intentá de nuevo en unos momentos.',
-        },
-      ]);
-    } finally {
-      setLoading(false);
+      setMessages(prev =>
+        prev.map(m =>
+          m.id === assistantId && !m.text
+            ? { ...m, text: 'Hubo un error al procesar tu consulta. Intentá de nuevo en unos momentos.' }
+            : m
+        )
+      );
     }
+
+    const talents = await resultsPromise;
+    if (talents.length > 0) {
+      setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, results: talents } : m)));
+    }
+    setLoading(false);
   }
 
   return (
@@ -119,7 +121,18 @@ export default function ChatWidget() {
                       : 'bg-white text-gray-800 shadow-sm border border-gray-100 rounded-bl-sm',
                   ].join(' ')}
                 >
-                  <p>{msg.text}</p>
+                  {msg.role === 'assistant' && msg.text === '' && loading ? (
+                    <div className="flex gap-2 items-center py-0.5" aria-label="grok-4.3 está pensando" role="status">
+                      <div className="flex gap-1 items-center" aria-hidden="true">
+                        <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                        <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                        <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                      </div>
+                      <span className="text-xs text-gray-400">grok-4.3 está pensando…</span>
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap">{msg.text}</p>
+                  )}
                   {msg.results && (
                     <ul className="mt-2 space-y-1" aria-label="Resultados de búsqueda">
                       {msg.results.slice(0, 5).map(t => (
@@ -160,18 +173,6 @@ export default function ChatWidget() {
               </div>
             ))}
 
-            {/* Typing indicator */}
-            {loading && (
-              <div className="flex justify-start" role="status" aria-label="El asistente está escribiendo">
-                <div className="bg-white border border-gray-100 shadow-sm rounded-2xl rounded-bl-sm px-4 py-3">
-                  <div className="flex gap-1 items-center" aria-hidden="true">
-                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                  </div>
-                </div>
-              </div>
-            )}
             <div ref={messagesEndRef} />
           </div>
 

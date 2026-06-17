@@ -1,8 +1,13 @@
 // US07/US09: Panel de formulario para crear y editar posiciones
 import { useState } from 'react';
-import { Plus, X, Trash2 } from 'lucide-react';
+import { Plus, X, Trash2, ShieldCheck, Loader2, Sparkles, Check } from 'lucide-react';
 import type { Position, PositionStatus } from '../../data/talentDesignData';
-import { createPosition, updatePosition, deletePosition, type PositionDetail } from '../../services/position.service';
+import { createPosition, updatePosition, deletePosition, checkDescriptionBias, type PositionDetail, type BiasCheck } from '../../services/position.service';
+
+const SCORE_COLOR = (score: number) =>
+  score >= 80 ? { text: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', bar: '#10b981' }
+  : score >= 50 ? { text: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', bar: '#f59e0b' }
+  : { text: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', bar: '#ef4444' };
 
 interface PositionFormPanelProps {
   /** When provided, the panel works in edit mode for this position. */
@@ -30,6 +35,29 @@ export default function PositionFormPanel({ position, onClose, onCreated, onUpda
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
+
+  // Bias detection (Responsible AI)
+  const [bias, setBias] = useState<BiasCheck | null>(null);
+  const [biasLoading, setBiasLoading] = useState(false);
+
+  const handleCheckBias = async () => {
+    if (!description.trim()) { setError('Escribí una descripción para revisar.'); return; }
+    setBiasLoading(true); setError('');
+    try {
+      setBias(await checkDescriptionBias(description));
+    } catch {
+      setError('Error al revisar sesgo. Intentá de nuevo.');
+    } finally {
+      setBiasLoading(false);
+    }
+  };
+
+  const applyRewrite = () => {
+    if (bias?.rewrite) {
+      setDescription(bias.rewrite);
+      setBias(null);
+    }
+  };
 
   const addSkill = () => {
     // Allow adding several skills at once when separated by commas.
@@ -107,10 +135,68 @@ export default function PositionFormPanel({ position, onClose, onCreated, onUpda
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Descripción</label>
-            <textarea value={description} onChange={e => setDescription(e.target.value)}
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-sm font-medium text-gray-700">Descripción</label>
+              <button
+                type="button"
+                onClick={handleCheckBias}
+                disabled={biasLoading || !description.trim()}
+                className="flex items-center gap-1.5 text-xs font-medium text-violet-600 hover:text-violet-800 disabled:opacity-50 transition"
+                title="Revisar lenguaje inclusivo con IA"
+              >
+                {biasLoading ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />}
+                {biasLoading ? 'Revisando...' : 'Revisar sesgo (IA)'}
+              </button>
+            </div>
+            <textarea value={description} onChange={e => { setDescription(e.target.value); setBias(null); }}
               rows={4} placeholder="Describí las responsabilidades y contexto del rol..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition resize-none" />
+
+            {bias && (
+              <div className={`mt-3 rounded-xl border p-3.5 ${SCORE_COLOR(bias.inclusivityScore).border} ${SCORE_COLOR(bias.inclusivityScore).bg}`}>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-1.5">
+                    <ShieldCheck size={13} className={SCORE_COLOR(bias.inclusivityScore).text} />
+                    <span className="text-xs font-semibold text-gray-700">Inclusividad</span>
+                  </div>
+                  <span className={`text-sm font-bold ${SCORE_COLOR(bias.inclusivityScore).text}`}>{bias.inclusivityScore}/100</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/70 overflow-hidden mb-3">
+                  <div className="h-full rounded-full transition-all" style={{ width: `${bias.inclusivityScore}%`, backgroundColor: SCORE_COLOR(bias.inclusivityScore).bar }} />
+                </div>
+
+                {bias.issues.length === 0 ? (
+                  <p className="text-xs text-emerald-700 flex items-center gap-1.5">
+                    <Check size={12} /> No se detectó lenguaje sesgado. ¡Buen trabajo!
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {bias.issues.map((issue, i) => (
+                      <div key={i} className="bg-white rounded-lg p-2.5 border border-gray-100">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className="text-xs font-medium text-red-600 line-through">{issue.term}</span>
+                          <span className="text-gray-300">→</span>
+                          <span className="text-xs font-medium text-emerald-700">{issue.suggestion}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">{issue.type}</span>
+                        </div>
+                        <p className="text-[11px] text-gray-500 leading-snug">{issue.explanation}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {bias.rewrite && bias.rewrite.trim() !== description.trim() && (
+                  <button
+                    type="button"
+                    onClick={applyRewrite}
+                    className="mt-3 w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium text-white transition"
+                    style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+                  >
+                    <Sparkles size={11} /> Aplicar versión inclusiva sugerida
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {isEdit && (

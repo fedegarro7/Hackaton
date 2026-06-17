@@ -20,6 +20,17 @@ const statusToFront: Record<string, PositionStatus> = {
   open: 'Abierta', 'in-progress': 'En proceso', covered: 'Cubierta',
 };
 
+export interface BiasCheck {
+  inclusivityScore: number;
+  issues: Array<{ term: string; type: string; suggestion: string; explanation: string }>;
+  rewrite: string;
+}
+
+export async function checkDescriptionBias(description: string): Promise<BiasCheck> {
+  const { data } = await api.post<BiasCheck>('/api/positions/check-bias', { description });
+  return data;
+}
+
 const statusToBack: Record<PositionStatus, BackendPosition['status']> = {
   Abierta: 'open', 'En proceso': 'in-progress', Cubierta: 'covered',
 };

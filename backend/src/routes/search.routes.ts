@@ -1,10 +1,51 @@
 import { Router } from 'express';
 import db from '../db/schema';
 import { authenticate } from '../middleware/auth.middleware';
-import { conversationalSearch } from '../services/ai.service';
+import { conversationalSearch, streamAssistantResponse } from '../services/ai.service';
 import type { Talent } from '../types';
 
 const router = Router();
+
+const loadTalents = (): Talent[] => {
+  const rows = db.prepare('SELECT * FROM talents').all() as Record<string, unknown>[];
+  return rows.map(r => ({
+    id: r.id as string,
+    name: r.name as string,
+    email: r.email as string,
+    origin: r.origin as 'internal' | 'external',
+    role: r.role as string | undefined,
+    seniority: r.seniority as Talent['seniority'],
+    source: r.source as string | undefined,
+    skills: JSON.parse(r.skills_json as string),
+    status: r.status as Talent['status'],
+    summary: r.summary as string | undefined,
+    createdAt: r.created_at as string,
+  }));
+};
+
+router.post('/assistant-stream', authenticate, async (req, res) => {
+  const { query } = req.body as { query: string };
+  if (!query) { res.status(400).json({ error: 'query is required' }); return; }
+
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('X-Accel-Buffering', 'no');
+
+  try {
+    const stream = await streamAssistantResponse(query, loadTalents());
+    for await (const chunk of stream) {
+      const token = chunk.choices[0]?.delta?.content ?? '';
+      if (token) res.write(token);
+    }
+    res.end();
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'stream failed', details: (err as Error).message });
+    } else {
+      res.end();
+    }
+  }
+});
 
 router.post('/conversational', authenticate, async (req, res) => {
   const { query } = req.body as { query: string };

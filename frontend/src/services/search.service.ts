@@ -1,5 +1,31 @@
-import api from './api';
+import api, { getToken } from './api';
 import type { TalentProfile, Seniority, TalentStatus } from '../data/talentDesignData';
+
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
+
+/**
+ * Streams the assistant's natural-language answer token by token.
+ * Calls `onToken` with each incremental chunk as it arrives.
+ */
+export async function streamAssistant(query: string, onToken: (chunk: string) => void): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/search/assistant-stream`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getToken() ?? ''}`,
+    },
+    body: JSON.stringify({ query }),
+  });
+  if (!res.ok || !res.body) throw new Error('stream failed');
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    onToken(decoder.decode(value, { stream: true }));
+  }
+}
 
 interface BackendTalent {
   id: string; name: string; email: string;

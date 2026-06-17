@@ -5,7 +5,7 @@
 // US14: Búsqueda conversacional (IA)
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2, ClipboardList, LightbulbIcon, HelpCircle } from 'lucide-react';
+import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2, ClipboardList, LightbulbIcon, HelpCircle, Mic } from 'lucide-react';
 import {
   type TalentProfile,
   type TalentStatus,
@@ -20,6 +20,7 @@ import {
 } from '../components/talent/DesignUI';
 import { fetchTalents, createTalent, updateTalent, ingestTalentFromText, deleteTalent, generateInterview } from '../services/talent.service';
 import { conversationalSearch } from '../services/search.service';
+import { useVoiceInput } from '../hooks/useVoiceInput';
 
 export default function TalentPage() {
   const [talents, setTalents] = useState<TalentProfile[]>([]);
@@ -32,17 +33,17 @@ export default function TalentPage() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [editTalent, setEditTalent] = useState<TalentProfile | null>(null);
 
-  // Interview modal
-  const [interviewTalent, setInterviewTalent] = useState<TalentProfile | null>(null);
-
   // AI conversational search
   const [aiQuery, setAiQuery] = useState('');
   const [aiResults, setAiResults] = useState<Array<{ talent: TalentProfile; relevance: string }> | null>(null);
   const [aiSearching, setAiSearching] = useState(false);
   const [queryHistory, setQueryHistory] = useState<string[]>([]);
 
+  const voice = useVoiceInput(setAiQuery);
+
   const handleAiSearch = async (q = aiQuery) => {
     if (!q.trim()) return;
+    if (voice.listening) voice.stop();
     setAiSearching(true);
     setAiResults(null);
     try {
@@ -158,13 +159,28 @@ export default function TalentPage() {
             <span className="text-xs text-violet-400 ml-1">— describí quién buscás en lenguaje natural</span>
           </div>
           <div className="flex gap-2">
-            <input
-              value={aiQuery}
-              onChange={e => setAiQuery(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleAiSearch()}
-              placeholder='Ej: "senior Java disponible con experiencia en cloud" o "perfiles similares a Juan pero con más AWS"'
-              className="flex-1 px-3.5 py-2.5 rounded-xl border border-violet-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
-            />
+            <div className="relative flex-1">
+              <input
+                value={aiQuery}
+                onChange={e => setAiQuery(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && handleAiSearch()}
+                placeholder={voice.listening ? 'Escuchando... hablá ahora' : 'Ej: "senior Java disponible con experiencia en cloud" o "perfiles similares a Juan pero con más AWS"'}
+                className="w-full px-3.5 py-2.5 pr-11 rounded-xl border border-violet-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
+              />
+              {voice.supported && (
+                <button
+                  onClick={voice.toggle}
+                  title={voice.listening ? 'Detener' : 'Buscar por voz'}
+                  className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-colors ${
+                    voice.listening
+                      ? 'bg-red-500 text-white animate-pulse'
+                      : 'text-violet-400 hover:text-violet-600 hover:bg-violet-50'
+                  }`}
+                >
+                  <Mic size={15} />
+                </button>
+              )}
+            </div>
             <button
               onClick={() => handleAiSearch()}
               disabled={aiSearching || !aiQuery.trim()}
@@ -221,7 +237,6 @@ export default function TalentPage() {
                     key={talent.id}
                     talent={talent}
                     relevance={relevance}
-                    onInterview={() => setInterviewTalent(talent)}
                   />
                 ))}
               </div>
@@ -259,7 +274,6 @@ export default function TalentPage() {
               <TalentCard
                 key={talent.id}
                 talent={talent}
-                onInterview={() => setInterviewTalent(talent)}
               />
             ))
           ) : (
@@ -277,10 +291,6 @@ export default function TalentPage() {
           onClose={closePanel}
           onSuccess={handlePanelSuccess}
         />
-      )}
-
-      {interviewTalent && (
-        <InterviewModal talent={interviewTalent} onClose={() => setInterviewTalent(null)} />
       )}
     </div>
   );
@@ -347,11 +357,9 @@ export function StatusDropdown({
 
 function TalentCard({
   talent,
-  onInterview,
   relevance,
 }: {
   talent: TalentProfile;
-  onInterview: () => void;
   relevance?: string;
 }) {
   const navigate = useNavigate();
@@ -381,7 +389,7 @@ function TalentCard({
         {talent.source && <span className="text-xs text-gray-400">{talent.source}</span>}
       </div>
 
-      <div className="flex flex-wrap gap-1.5 mb-4">
+      <div className="flex flex-wrap gap-1.5">
         {talent.skills.slice(0, 4).map((skill) => (
           <SkillChip key={skill.name} skill={skill} />
         ))}
@@ -389,14 +397,6 @@ function TalentCard({
           <span className="text-xs text-gray-400 self-center">+{talent.skills.length - 4}</span>
         )}
       </div>
-
-      <button
-        onClick={(e) => { e.stopPropagation(); onInterview(); }}
-        className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 transition-colors"
-      >
-        <Sparkles size={11} />
-        Generar entrevista
-      </button>
 
       {relevance && (
         <div className="mt-3 pt-3 border-t border-violet-100 flex items-start gap-1.5">
@@ -415,7 +415,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   'Resolución de problemas': 'bg-violet-50 text-violet-700 border-violet-200',
 };
 
-function InterviewModal({ talent, onClose }: { talent: TalentProfile; onClose: () => void }) {
+export function InterviewModal({ talent, onClose }: { talent: TalentProfile; onClose: () => void }) {
   const [loading, setLoading] = useState(true);
   const [guide, setGuide] = useState<{
     questions: Array<{ category: string; question: string; why: string }>;
