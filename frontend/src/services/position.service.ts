@@ -1,11 +1,16 @@
 import api from './api';
-import type { Position, PositionStatus } from '../data/talentDesignData';
+import type { Position, PositionStatus, PositionCandidate, TalentProfile } from '../data/talentDesignData';
 
 interface BackendPosition {
   id: string; title: string; description: string;
   requiredSkills: { name: string; level: string }[];
   status: 'open' | 'in-progress' | 'covered';
-  projectManagerId: string; createdAt: string;
+  projectManagerId: string;
+  assignedTalentId?: string;
+  assignedTalentName?: string;
+  assignedTalentRole?: string;
+  candidateCount?: number;
+  createdAt: string;
   managerName?: string; managerEmail?: string;
 }
 
@@ -45,6 +50,10 @@ function toFront(p: BackendPosition): Position {
     requiredSkills: p.requiredSkills.map(s => s.name),
     status: statusToFront[p.status] ?? 'Abierta',
     projectManagerId: p.projectManagerId,
+    assignedTalentId: p.assignedTalentId,
+    assignedTalentName: p.assignedTalentName,
+    assignedTalentRole: p.assignedTalentRole,
+    candidateCount: p.candidateCount ?? 0,
     managerName: p.managerName,
     managerEmail: p.managerEmail,
   };
@@ -146,4 +155,96 @@ export async function updatePositionStatus(id: string, status: PositionStatus): 
 /** Deletes a position by id. */
 export async function deletePosition(id: string): Promise<void> {
   await api.delete(`/api/positions/${id}`);
+}
+
+// ── Candidate Management ─────────────────────────────────────────────────────────────────
+
+const COLORS = ['#6D5AE6', '#8B73FF', '#22C55E', '#3B82F6', '#F59E0B', '#EF4444', '#06B6D4', '#EC4899'];
+const colorFor = (id: string) => COLORS[id.charCodeAt(0) % COLORS.length];
+
+const seniorityToFront: Record<string, TalentProfile['seniority']> = {
+  junior: 'Junior', 'semi-senior': 'Semi-Senior', senior: 'Senior', lead: 'Tech Lead', principal: 'Tech Lead',
+};
+const statusToFrontTalent: Record<string, TalentProfile['status']> = {
+  available: 'Disponible', assigned: 'Asignado', inactive: 'Inactivo',
+};
+
+interface BackendTalentRaw {
+  id: string; name: string; email: string;
+  origin: 'internal' | 'external'; role?: string;
+  seniority?: string; source?: string;
+  skills: { name: string; level: string }[];
+  status: string;
+}
+
+function backendTalentToProfile(t: BackendTalentRaw): TalentProfile {
+  const names = t.name.trim().split(' ');
+  return {
+    id: t.id,
+    name: t.name,
+    email: t.email,
+    role: t.role ?? '',
+    seniority: seniorityToFront[t.seniority ?? ''] ?? 'Semi-Senior',
+    origin: t.origin === 'internal' ? 'Interno' : 'Externo',
+    source: t.source as TalentProfile['source'],
+    skills: t.skills.map(s => ({ name: s.name, level: 'intermedio' as const })),
+    status: statusToFrontTalent[t.status] ?? 'Disponible',
+    initials: names.map(n => n[0]).join('').slice(0, 2).toUpperCase(),
+    color: colorFor(t.id),
+  };
+}
+
+interface BackendPositionCandidate {
+  id: string; positionId: string; talentId: string;
+  talent: BackendTalentRaw; addedAt: string; addedByName?: string;
+}
+
+function toCandidateFront(c: BackendPositionCandidate): PositionCandidate {
+  return {
+    id: c.id,
+    positionId: c.positionId,
+    talentId: c.talentId,
+    talent: backendTalentToProfile(c.talent),
+    addedAt: c.addedAt,
+    addedByName: c.addedByName,
+  };
+}
+
+/** Returns the list of candidates added to a position. */
+export async function fetchPositionCandidates(positionId: string): Promise<PositionCandidate[]> {
+  const { data } = await api.get<{ data: BackendPositionCandidate[]; total: number }>(
+    `/api/positions/${positionId}/candidates`
+  );
+  return data.data.map(toCandidateFront);
+}
+
+/** Adds a talent as a candidate to a position. */
+export async function addPositionCandidate(positionId: string, talentId: string): Promise<void> {
+  await api.post(`/api/positions/${positionId}/candidates`, { talentId });
+}
+
+/** Removes a candidate from a position's candidate list. */
+export async function removePositionCandidate(positionId: string, talentId: string): Promise<void> {
+  await api.delete(`/api/positions/${positionId}/candidates/${talentId}`);
+}
+
+/** Assigns a candidate to the position (covers the position, marks talent as assigned). */
+export async function assignPositionCandidate(
+  positionId: string,
+  talentId: string
+): Promise<{ talentName: string; positionTitle: string }> {
+  const { data } = await api.post<{ success: boolean; talentName: string; positionTitle: string }>(
+    `/api/positions/${positionId}/assign/${talentId}`
+  );
+  return data;
+}
+
+/** Cancels an existing assignment (reverts talent to available, position to open/in-progress). */
+export async function cancelPositionAssignment(
+  positionId: string
+): Promise<{ talentName: string; positionTitle: string; newStatus: string }> {
+  const { data } = await api.delete<{ success: boolean; talentName: string; positionTitle: string; newStatus: string }>(
+    `/api/positions/${positionId}/assignment`
+  );
+  return data;
 }

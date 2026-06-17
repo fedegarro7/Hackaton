@@ -4,7 +4,7 @@
 // US13: Interpretación de posición en lenguaje natural (IA)
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Building2, X, Sparkles, Loader2, ChevronDown, ChevronUp, ShieldCheck, Check, User } from 'lucide-react';
+import { Plus, Building2, X, Sparkles, Loader2, ChevronDown, ChevronUp, ShieldCheck, Check, User, Users, UserCheck } from 'lucide-react';
 import { type Position, type PositionStatus } from '../data/talentDesignData';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
 import { fetchPositions, createPosition, analyzePositionDescription, checkDescriptionBias, type BiasCheck } from '../services/position.service';
@@ -471,17 +471,34 @@ function PositionCard({ position, onClick }: { position: Position; onClick: () =
         <PositionStatusBadge status={position.status} />
       </div>
 
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2 mb-3 flex-wrap">
         <span className="text-xs bg-gray-50 text-gray-600 px-2.5 py-1 rounded-lg border border-gray-100">
           {position.seniority}
         </span>
         <span className="text-xs text-gray-400">
           {position.requiredSkills.length} skills requeridas
         </span>
+        {typeof position.candidateCount === 'number' && position.candidateCount > 0 && (
+          <span className="inline-flex items-center gap-1 text-xs text-violet-700 bg-violet-50 border border-violet-100 px-2 py-0.5 rounded-full">
+            <Users size={10} />
+            {position.candidateCount} candidato{position.candidateCount !== 1 ? 's' : ''}
+          </span>
+        )}
       </div>
 
+      {/* Assigned resource banner */}
+      {position.status === 'Cubierta' && position.assignedTalentName && (
+        <div className="flex items-center gap-2 mb-3 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-100">
+          <UserCheck size={12} className="text-emerald-600 flex-shrink-0" />
+          <span className="text-xs text-emerald-800 font-medium truncate">{position.assignedTalentName}</span>
+          {position.assignedTalentRole && (
+            <span className="text-xs text-emerald-600 truncate">· {position.assignedTalentRole}</span>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-1.5">
-        {position.requiredSkills.map((skill) => (
+        {position.requiredSkills.slice(0, 4).map((skill) => (
           <span
             key={skill}
             className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium"
@@ -489,8 +506,10 @@ function PositionCard({ position, onClick }: { position: Position; onClick: () =
             {skill}
           </span>
         ))}
+        {position.requiredSkills.length > 4 && (
+          <span className="text-xs text-gray-400 self-center">+{position.requiredSkills.length - 4}</span>
+        )}
       </div>
-
     </div>
   );
 }
