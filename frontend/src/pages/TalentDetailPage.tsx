@@ -4,7 +4,7 @@ import { ArrowLeft, Mail, Sparkles, Pencil } from 'lucide-react';
 import { fetchTalentById, updateTalentStatus } from '../services/talent.service';
 import type { TalentProfile } from '../data/talentDesignData';
 import { Avatar, OriginBadge, SkillChip } from '../components/talent/DesignUI';
-import { TalentFormPanel, StatusDropdown } from './TalentPage';
+import { TalentFormPanel, StatusDropdown, InterviewModal } from './TalentPage';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 
 export default function TalentDetailPage() {
@@ -17,6 +17,7 @@ export default function TalentDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [interviewOpen, setInterviewOpen] = useState(false);
 
   const handleStatusChange = async (newStatus: TalentProfile['status']) => {
     if (!talent) return;
@@ -90,6 +91,14 @@ export default function TalentDetailPage() {
             </div>
             <div className="flex items-center gap-3">
               <StatusDropdown current={talent.status} onChange={handleStatusChange} />
+              <button
+                onClick={() => setInterviewOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90 transition-all"
+                style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+              >
+                <Sparkles size={13} />
+                Guía para entrevista
+              </button>
               {isAdmin && (
                 <button
                   onClick={() => setEditOpen(true)}
@@ -137,6 +146,10 @@ export default function TalentDetailPage() {
           onSuccess={(saved) => { setTalent(saved); setEditOpen(false); }}
           onDelete={() => navigate('/talent')}
         />
+      )}
+
+      {interviewOpen && (
+        <InterviewModal talent={talent} onClose={() => setInterviewOpen(false)} />
       )}
     </div>
   );

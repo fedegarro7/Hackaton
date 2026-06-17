@@ -106,6 +106,117 @@ DESCRIPTION: ${description}`,
   return JSON.parse(response.choices[0].message.content ?? '{}');
 }
 
+export async function streamAssistantResponse(query: string, talents: Talent[]) {
+  return client.chat.completions.create({
+    model: DEPLOYMENT,
+    stream: true,
+    messages: [
+      {
+        role: 'system',
+        content: 'Eres un asistente de talento IT conversacional y cercano. Respondés en español, de forma clara y útil, recomendando candidatos del pool cuando corresponde. Mencioná a las personas por su nombre y explicá brevemente por qué encajan. No inventes candidatos que no estén en la lista.',
+      },
+      {
+        role: 'user',
+        content: `Consulta del usuario: "${query}"
+
+Pool de talento disponible: ${JSON.stringify(talents.map(t => ({ name: t.name, role: t.role, seniority: t.seniority, status: t.status, origin: t.origin, skills: t.skills.map(s => s.name) })))}
+
+Respondé en lenguaje natural (sin JSON, sin markdown de listas con asteriscos). Si hay candidatos relevantes, mencioná 2-3 por nombre con una frase de por qué. Si no hay coincidencias, decilo amablemente y sugerí cómo reformular la búsqueda. Máximo 4 oraciones.`,
+      },
+    ],
+  });
+}
+
+export async function detectBiasInDescription(description: string): Promise<{
+  inclusivityScore: number;
+  issues: Array<{ term: string; type: string; suggestion: string; explanation: string }>;
+  rewrite: string;
+}> {
+  const response = await client.chat.completions.create({
+    model: DEPLOYMENT,
+    response_format: { type: 'json_object' },
+    messages: [
+      {
+        role: 'system',
+        content: 'Eres un experto en diversidad, equidad e inclusión (DEI) y en redacción inclusiva de ofertas laborales. Detectás lenguaje sesgado o excluyente. Responde siempre en español con JSON válido.',
+      },
+      {
+        role: 'user',
+        content: `Analizá la siguiente descripción de posición y detectá lenguaje sesgado o excluyente. Devolvé SOLO este JSON:
+{
+  "inclusivityScore": 0-100,
+  "issues": [{ "term": "palabra o frase problemática del texto", "type": "género|edad|cultural|capacitista|exigencia excluyente|otro", "suggestion": "alternativa inclusiva concreta", "explanation": "por qué puede excluir o sesgar (1 oración)" }],
+  "rewrite": "versión completa reescrita de la descripción, más inclusiva y neutral, manteniendo el sentido técnico"
+}
+
+Reglas:
+- inclusivityScore: 100 = totalmente inclusiva, 0 = muy excluyente
+- issues: detectá sesgos de género (ej: "se busca un desarrollador"), edad ("joven", "nativo digital"), exigencias excluyentes innecesarias, lenguaje capacitista, jerga cultural. Si no hay problemas, array vacío.
+- rewrite: siempre devolvé una versión mejorada (aunque sea menor). Mantené el contenido técnico real.
+- Todo en español.
+
+DESCRIPCIÓN: ${description}`,
+      },
+    ],
+  });
+
+  const result = JSON.parse(response.choices[0].message.content ?? '{}');
+  return {
+    inclusivityScore: result.inclusivityScore ?? 100,
+    issues: result.issues ?? [],
+    rewrite: result.rewrite ?? description,
+  };
+}
+
+export async function generatePoolInsights(
+  talents: Talent[],
+  positions: Position[]
+): Promise<{
+  summary: string;
+  skillGaps: Array<{ skill: string; severity: 'alta' | 'media' | 'baja'; detail: string }>;
+  recommendations: Array<{ title: string; detail: string }>;
+  strengths: string[];
+}> {
+  const response = await client.chat.completions.create({
+    model: DEPLOYMENT,
+    response_format: { type: 'json_object' },
+    messages: [
+      {
+        role: 'system',
+        content: 'Eres un consultor estratégico de gestión de talento IT. Analizás un pool de talento frente a la demanda de posiciones abiertas y das insights accionables. Responde siempre en español con JSON válido.',
+      },
+      {
+        role: 'user',
+        content: `Analizá el pool de talento frente a las posiciones abiertas y devolvé SOLO este JSON:
+{
+  "summary": "1-2 oraciones de resumen ejecutivo sobre la salud del pool y su capacidad de cubrir la demanda actual",
+  "skillGaps": [{ "skill": "nombre de skill", "severity": "alta|media|baja", "detail": "por qué es un gap, mencionando demanda vs disponibilidad (1 oración)" }],
+  "recommendations": [{ "title": "acción concreta", "detail": "justificación breve (1-2 oraciones)" }],
+  "strengths": ["fortaleza concreta del pool (frase corta)"]
+}
+
+Reglas:
+- skillGaps: skills requeridas por posiciones abiertas con poca o nula cobertura en el pool disponible. severity según criticidad y cantidad de posiciones afectadas. Máx 5.
+- recommendations: 3-4 recomendaciones estratégicas (contratar, capacitar, reasignar). Concretas y accionables.
+- strengths: 2-3 fortalezas reales del pool (skills abundantes, seniority, etc.)
+- Si no hay posiciones abiertas, enfocá el análisis en la composición y fortalezas del pool.
+- Todo en español, tono profesional y ejecutivo.
+
+POOL DE TALENTO (${talents.length}): ${JSON.stringify(talents.map(t => ({ name: t.name, seniority: t.seniority, status: t.status, origin: t.origin, skills: t.skills })))}
+POSICIONES ABIERTAS (${positions.length}): ${JSON.stringify(positions.map(p => ({ title: p.title, requiredSkills: p.requiredSkills })))}`,
+      },
+    ],
+  });
+
+  const result = JSON.parse(response.choices[0].message.content ?? '{}');
+  return {
+    summary: result.summary ?? '',
+    skillGaps: result.skillGaps ?? [],
+    recommendations: result.recommendations ?? [],
+    strengths: result.strengths ?? [],
+  };
+}
+
 export async function generateInterviewGuide(talent: Talent): Promise<{
   questions: Array<{ category: string; question: string; why: string }>;
   improvements: Array<{ area: string; recommendation: string }>;
