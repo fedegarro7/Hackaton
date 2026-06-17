@@ -27,7 +27,7 @@ router.post('/conversational', authenticate, async (req, res) => {
 
   try {
     const results = await conversationalSearch(query, talents);
-    res.json(results.results.map(r => r.talent));
+    res.json(results);
   } catch (err) {
     // AI not available — fallback to keyword search
     console.warn('AI search failed, using keyword fallback:', (err as Error).message);
@@ -50,7 +50,7 @@ router.post('/conversational', authenticate, async (req, res) => {
       return keywords.some(kw => haystack.includes(kw));
     });
 
-    res.json(matched);
+    res.json({ results: matched.map(t => ({ talent: t, relevance: 'Coincidencia por palabra clave' })) });
   }
 });
 
