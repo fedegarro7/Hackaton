@@ -220,6 +220,7 @@ export function SelectFilter({
   placeholder,
   testId,
   label,
+  active,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -227,9 +228,12 @@ export function SelectFilter({
   label?: string;
   placeholder?: string;
   testId?: string;
+  active?: boolean;
 }) {
   return (
-    <div className="relative flex items-center gap-0 rounded-xl border border-gray-200 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-violet-500/30 focus-within:border-violet-400 transition">
+    <div className={`relative flex items-center gap-0 rounded-xl border overflow-hidden focus-within:ring-2 focus-within:ring-violet-500/30 focus-within:border-violet-400 transition ${
+      active ? 'border-violet-400 bg-violet-50' : 'border-gray-200 bg-white'
+    }`}>
       {label && (
         <span className="pl-3 text-xs text-gray-400 whitespace-nowrap select-none">
           {label}:
@@ -239,8 +243,8 @@ export function SelectFilter({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
-        className={`appearance-none ${label ? 'pl-1.5' : 'pl-3'} pr-8 py-2.5 text-sm bg-transparent text-gray-700 focus:outline-none cursor-pointer ${
-          value === '' ? 'text-gray-400' : 'text-gray-700'
+        className={`appearance-none ${label ? 'pl-1.5' : 'pl-3'} pr-8 py-2.5 text-sm bg-transparent focus:outline-none cursor-pointer whitespace-nowrap ${
+          active ? 'text-violet-700 font-medium' : 'text-gray-400'
         }`}
       >
         {placeholder && (
@@ -254,7 +258,7 @@ export function SelectFilter({
       </select>
       <ChevronDown
         size={13}
-        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+        className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? 'text-violet-400' : 'text-gray-400'}`}
       />
     </div>
   );

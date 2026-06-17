@@ -15,7 +15,7 @@ import {
   type ExternalSource,
 } from '../data/talentDesignData';
 import {
-  Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, SelectFilter, InputField,
+  Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, InputField,
 } from '../components/talent/DesignUI';
 import { fetchTalents, createTalent, updateTalent, updateTalentStatus, ingestTalentFromText } from '../services/talent.service';
 import { conversationalSearch } from '../services/search.service';
@@ -27,7 +27,7 @@ export default function TalentPage() {
   const [filterSkills, setFilterSkills] = useState<string[]>([]);
   const [filterSeniorities, setFilterSeniorities] = useState<string[]>([]);
   const [filterOrigins, setFilterOrigins] = useState<string[]>([]);
-  const [filterStatus, setFilterStatus] = useState('');
+  const [filterStatus, setFilterStatus] = useState<string[]>([]);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editTalent, setEditTalent] = useState<TalentProfile | null>(null);
 
@@ -57,29 +57,30 @@ export default function TalentPage() {
     fetchTalents({
       q: search || undefined,
       origin: filterOrigins.length === 1 ? filterOrigins[0] : undefined,
-      status: filterStatus || undefined,
+      status: filterStatus.length === 1 ? filterStatus[0] : undefined,
     }).then(setTalents).finally(() => setLoading(false));
   }, [search, filterOrigins, filterStatus]);
 
-  const hasFilters = search !== '' || filterSkills.length > 0 || filterSeniorities.length > 0 || filterOrigins.length > 0 || filterStatus !== '';
+  const hasFilters = search !== '' || filterSkills.length > 0 || filterSeniorities.length > 0 || filterOrigins.length > 0 || filterStatus.length > 0;
 
   const clearFilters = () => {
     setSearch('');
     setFilterSkills([]);
     setFilterSeniorities([]);
     setFilterOrigins([]);
-    setFilterStatus('');
+    setFilterStatus([]);
   };
 
   const skillOptions = ['React', 'Angular', '.NET', 'Python', 'AWS', 'SQL', 'TypeScript', 'Docker'];
   const seniorityOptions = ['Junior', 'Semi-Senior', 'Senior', 'Tech Lead'];
   const originOptions = ['Interno', 'Externo'];
+  const statusOptions = ['Disponible', 'Asignado', 'Inactivo'];
 
   const filtered = talents.filter((t) => {
     const matchSkill = filterSkills.length === 0 || t.skills.some((s) => filterSkills.includes(s.name));
     const matchSeniority = filterSeniorities.length === 0 || filterSeniorities.includes(t.seniority);
     const matchOrigin = filterOrigins.length <= 1 || filterOrigins.includes(t.origin);
-    const matchStatus = filterStatus === 'Todos' || t.status === filterStatus;
+    const matchStatus = filterStatus.length === 0 || filterStatus.includes(t.status);
     return matchSkill && matchSeniority && matchOrigin && matchStatus;
   });
 
@@ -142,7 +143,7 @@ export default function TalentPage() {
           <MultiSelectFilter selected={filterSkills} onChange={setFilterSkills} options={skillOptions} placeholder="Skills" />
           <MultiSelectFilter selected={filterSeniorities} onChange={setFilterSeniorities} options={seniorityOptions} placeholder="Seniority" />
           <MultiSelectFilter selected={filterOrigins} onChange={setFilterOrigins} options={originOptions} placeholder="Origen" />
-          <SelectFilter value={filterStatus} onChange={setFilterStatus} options={['Disponible', 'Asignado', 'Inactivo']} placeholder="Estado" testId="filter-status" />
+          <MultiSelectFilter selected={filterStatus} onChange={setFilterStatus} options={statusOptions} placeholder="Estado" testId="filter-status" />
           {hasFilters && (
             <button
               onClick={clearFilters}
@@ -516,8 +517,8 @@ function TalentFormPanel({ onClose, onSuccess, initialTalent }: TalentFormPanelP
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
 
-          {/* AI CV Ingestion */}
-          <div className="rounded-xl border border-violet-200 bg-violet-50/50 overflow-hidden">
+          {/* AI CV Ingestion — only for new talent creation */}
+          {!isEdit && <div className="rounded-xl border border-violet-200 bg-violet-50/50 overflow-hidden">
             <button
               onClick={() => setAiOpen(o => !o)}
               className="w-full flex items-center justify-between px-4 py-3 text-left"
@@ -552,7 +553,7 @@ function TalentFormPanel({ onClose, onSuccess, initialTalent }: TalentFormPanelP
                 </button>
               </div>
             )}
-          </div>
+          </div>}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Nombre completo</label>
