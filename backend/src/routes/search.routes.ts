@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import db from '../db/schema';
 import { authenticate } from '../middleware/auth.middleware';
-import { conversationalSearch, streamAssistantResponse } from '../services/ai.service';
+import { conversationalSearch, streamAssistantResponse, runAssistantAgent } from '../services/ai.service';
 import type { Talent } from '../types';
 
 const router = Router();
@@ -44,6 +44,47 @@ router.post('/assistant-stream', authenticate, async (req, res) => {
     } else {
       res.end();
     }
+  }
+});
+
+router.post('/agent', authenticate, async (req, res) => {
+  const { query } = req.body as { query: string };
+  if (!query) { res.status(400).json({ error: 'query is required' }); return; }
+
+  const seniorityMap: Record<string, string> = {
+    junior: 'junior', 'semi-senior': 'semi-senior', senior: 'senior', lead: 'lead', principal: 'principal',
+  };
+  const statusMap: Record<string, string> = { disponible: 'available', asignado: 'assigned', inactivo: 'inactive' };
+  const originMap: Record<string, string> = { interno: 'internal', externo: 'external' };
+
+  try {
+    const result = await runAssistantAgent(query, {
+      buscar_talentos: ({ skill, seniority, estado, origen }) => {
+        let list = loadTalents();
+        if (skill) list = list.filter(t => t.skills.some(s => s.name.toLowerCase().includes(skill.toLowerCase())));
+        if (seniority) list = list.filter(t => t.seniority === (seniorityMap[seniority] ?? seniority));
+        if (estado) list = list.filter(t => t.status === (statusMap[estado] ?? estado));
+        if (origen) list = list.filter(t => t.origin === (originMap[origen] ?? origen));
+        return list.map(t => ({
+          name: t.name, role: t.role, seniority: t.seniority, status: t.status,
+          origin: t.origin, skills: t.skills.map(s => s.name),
+        }));
+      },
+      estadisticas_pool: () => {
+        const talents = loadTalents();
+        const openPositions = (db.prepare("SELECT COUNT(*) as n FROM positions WHERE status = 'open'").get() as { n: number }).n;
+        return {
+          total: talents.length,
+          disponibles: talents.filter(t => t.status === 'available').length,
+          asignados: talents.filter(t => t.status === 'assigned').length,
+          inactivos: talents.filter(t => t.status === 'inactive').length,
+          posicionesAbiertas: openPositions,
+        };
+      },
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: 'agent failed', details: (err as Error).message });
   }
 });
 

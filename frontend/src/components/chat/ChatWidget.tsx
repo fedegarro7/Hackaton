@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
-import { streamAssistant } from '../../services/search.service';
+import { streamAssistant, runAgent } from '../../services/search.service';
 import type { Talent } from '../../types';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -12,6 +12,7 @@ interface Message {
   role: 'user' | 'assistant';
   text: string;
   results?: Talent[];
+  tools?: Array<{ name: string; args: Record<string, unknown> }>;
 }
 
 const WELCOME: Message = {
@@ -25,6 +26,7 @@ export default function ChatWidget() {
   const [query, setQuery] = useState('');
   const [messages, setMessages] = useState<Message[]>([WELCOME]);
   const [loading, setLoading] = useState(false);
+  const [agentMode, setAgentMode] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -49,7 +51,24 @@ export default function ChatWidget() {
     setQuery('');
     setLoading(true);
 
-    // Fetch structured results (clickable cards) in parallel with the streamed prose.
+    // Modo Agente: grok-4.3 decide qué herramientas ejecutar (tool-calling).
+    if (agentMode) {
+      try {
+        const result = await runAgent(text);
+        setMessages(prev =>
+          prev.map(m => (m.id === assistantId ? { ...m, text: result.answer, tools: result.toolsUsed } : m))
+        );
+      } catch {
+        setMessages(prev =>
+          prev.map(m => (m.id === assistantId ? { ...m, text: 'El agente no pudo procesar la consulta. Intentá de nuevo.' } : m))
+        );
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // Modo normal: respuesta en streaming + cards clickeables en paralelo.
     const resultsPromise = api
       .post<{ results: Array<{ talent: Talent; relevance: string }> }>('/api/search/conversational', { query: text })
       .then(r => (r.data.results ?? []).map(res => res.talent))
@@ -102,6 +121,28 @@ export default function ChatWidget() {
             </button>
           </div>
 
+          {/* Mode toggle */}
+          <div className="flex items-center gap-1 px-3 py-2 bg-gray-50 border-b border-gray-100 flex-shrink-0">
+            <button
+              onClick={() => setAgentMode(false)}
+              disabled={loading}
+              className={`flex-1 text-xs font-medium py-1.5 rounded-lg transition-colors disabled:opacity-50 ${
+                !agentMode ? 'bg-white text-blue-700 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              💬 Conversacional
+            </button>
+            <button
+              onClick={() => setAgentMode(true)}
+              disabled={loading}
+              className={`flex-1 text-xs font-medium py-1.5 rounded-lg transition-colors disabled:opacity-50 ${
+                agentMode ? 'bg-white text-violet-700 shadow-sm border border-violet-200' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              ⚡ Agente
+            </button>
+          </div>
+
           {/* Messages area */}
           <div
             className="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-50"
@@ -122,16 +163,35 @@ export default function ChatWidget() {
                   ].join(' ')}
                 >
                   {msg.role === 'assistant' && msg.text === '' && loading ? (
-                    <div className="flex gap-2 items-center py-0.5" aria-label="grok-4.3 está pensando" role="status">
+                    <div className="flex gap-2 items-center py-0.5" aria-label="El asistente está trabajando" role="status">
                       <div className="flex gap-1 items-center" aria-hidden="true">
                         <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
                         <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
                         <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
                       </div>
-                      <span className="text-xs text-gray-400">grok-4.3 está pensando…</span>
+                      <span className="text-xs text-gray-400">
+                        {agentMode ? 'el agente está trabajando…' : 'grok-4.3 está pensando…'}
+                      </span>
                     </div>
                   ) : (
                     <p className="whitespace-pre-wrap">{msg.text}</p>
+                  )}
+                  {msg.tools && msg.tools.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1" aria-label="Herramientas que usó el agente">
+                      {msg.tools.map((t, i) => (
+                        <span
+                          key={i}
+                          className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200"
+                        >
+                          🔧 {t.name}
+                          {Object.keys(t.args ?? {}).length > 0 && (
+                            <span className="text-violet-400">
+                              {Object.entries(t.args).map(([k, v]) => `${k}: ${v}`).join(', ')}
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
                   )}
                   {msg.results && (
                     <ul className="mt-2 space-y-1" aria-label="Resultados de búsqueda">

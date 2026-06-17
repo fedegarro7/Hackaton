@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
-  ArrowLeft, Sparkles, Loader2, Building2, GraduationCap, AlertTriangle, CheckCircle2,
+  ArrowLeft, Sparkles, Loader2, Building2, AlertTriangle, CheckCircle2,
 } from 'lucide-react';
 import { type CandidateMatch, type Position } from '../data/talentDesignData';
 import {
