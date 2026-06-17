@@ -180,8 +180,16 @@ const AGENT_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
     type: 'function',
     function: {
       name: 'crear_posicion',
-      description: 'Abre el formulario para crear una nueva posición. Usar cuando el usuario pide "crear/abrir una posición o vacante".',
-      parameters: { type: 'object', properties: {} },
+      description: 'Abre el formulario de nueva posición y, si el usuario describió el rol, lo pre-completa (título, skills y descripción) analizándolo con IA. Usar cuando pide "crear/armar una posición o vacante".',
+      parameters: {
+        type: 'object',
+        properties: {
+          descripcion: {
+            type: 'string',
+            description: 'Descripción del rol en lenguaje natural si el usuario la dio, ej: "posición para un dev .NET Core senior con SQL Server y Oracle". Vacío si no especificó detalles.',
+          },
+        },
+      },
     },
   },
   {
@@ -274,8 +282,8 @@ export async function runAssistantAgent(
             result = { status: 'ok', mensaje: 'Abriendo el formulario de nuevo talento.' };
             break;
           case 'crear_posicion':
-            action = { type: 'crear_posicion', params: {} };
-            result = { status: 'ok', mensaje: 'Abriendo el formulario de nueva posición.' };
+            action = { type: 'crear_posicion', params: { descripcion: args.descripcion ?? '' } };
+            result = { status: 'ok', mensaje: 'Abriendo el formulario de nueva posición' + (args.descripcion ? ' y pre-completándolo con IA.' : '.') };
             break;
           case 'ejecutar_match': {
             const pos = exec.resolver_posicion(String(args.posicion ?? ''));

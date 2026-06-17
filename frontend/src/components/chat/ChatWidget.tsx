@@ -78,9 +78,11 @@ export default function ChatWidget() {
               case 'crear_talento':
                 navigate('/talent?nuevo=1');
                 break;
-              case 'crear_posicion':
-                navigate('/positions?nueva=1');
+              case 'crear_posicion': {
+                const desc = String(params.descripcion ?? '').trim();
+                navigate(desc ? `/positions?nueva=1&desc=${encodeURIComponent(desc)}` : '/positions?nueva=1');
                 break;
+              }
               case 'ejecutar_match':
                 navigate(`/positions/${params.positionId}/match`, { state: { autoSearch: true } });
                 break;
