@@ -28,6 +28,14 @@ router.get('/', authenticate, (req, res) => {
   res.json({ data: rows.map(parsePosition), total: rows.length });
 });
 
+router.get('/:id', authenticate, (req, res) => {
+  const row = db.prepare('SELECT * FROM positions WHERE id = ?').get(req.params.id) as
+    | Record<string, unknown>
+    | undefined;
+  if (!row) { res.status(404).json({ error: 'Position not found' }); return; }
+  res.json(parsePosition(row));
+});
+
 router.post('/analyze', authenticate, async (req, res) => {
   const { description } = req.body as { description: string };
   if (!description) { res.status(400).json({ error: 'description is required' }); return; }

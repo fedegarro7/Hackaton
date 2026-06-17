@@ -1,9 +1,9 @@
 // US10: Ejecutar match de IA para una posición
 // US11: Ver score, justificación, skills faltantes y riesgos por candidato
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
-  ArrowLeft, Sparkles, Loader2, Building2, GraduationCap, AlertTriangle,
+  ArrowLeft, Sparkles, Loader2, Building2, AlertTriangle,
 } from 'lucide-react';
 import { type CandidateMatch, type Position } from '../data/talentDesignData';
 import {
@@ -15,6 +15,7 @@ import { runMatch } from '../services/match.service';
 export default function MatchPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [position, setPosition] = useState<Position | null>(null);
   const [loadingPosition, setLoadingPosition] = useState(true);
@@ -29,7 +30,7 @@ export default function MatchPage() {
       .finally(() => setLoadingPosition(false));
   }, [id]);
 
-  const handleSearch = async () => {
+  const handleSearch = useCallback(async () => {
     if (!id) return;
     setSearching(true);
     setMatches([]);
@@ -44,7 +45,16 @@ export default function MatchPage() {
     } finally {
       setSearching(false);
     }
-  };
+  }, [id]);
+
+  // Auto-start the search when arriving from the detail page (avoids a second click).
+  useEffect(() => {
+    if ((location.state as { autoSearch?: boolean } | null)?.autoSearch) {
+      handleSearch();
+      // Clear the flag so a manual refresh doesn't retrigger the search.
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, handleSearch, navigate]);
 
   if (loadingPosition) {
     return (
@@ -84,17 +94,13 @@ export default function MatchPage() {
           <div className="flex items-start justify-between flex-wrap gap-4 mb-4">
             <div>
               <div className="flex items-center gap-3 flex-wrap mb-2">
-                <h2 className="text-xl font-semibold text-gray-900">{position.title}</h2>
-                <PositionStatusBadge status={position.status} />
+                <h2 className="text-xl font-semibold text-gray-900">{position?.title ?? 'Cargando...'}</h2>
+                {position && <PositionStatusBadge status={position.status} />}
               </div>
               <div className="flex items-center gap-4 text-sm text-gray-500">
                 <span className="flex items-center gap-1.5">
                   <Building2 size={13} />
-                  {position.area || 'Sin área'}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <GraduationCap size={13} />
-                  {position.seniority}
+                  {position.requiredSkills.length} skills requeridas
                 </span>
               </div>
             </div>

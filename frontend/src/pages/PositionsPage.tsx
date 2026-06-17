@@ -12,20 +12,29 @@ import { fetchPositions, createPosition, updatePosition, analyzePositionDescript
 export default function PositionsPage() {
   const navigate = useNavigate();
   const [positions, setPositions] = useState<Position[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<'Todas' | PositionStatus>('Todas');
+  const [refreshTick, setRefreshTick] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingPosition, setEditingPosition] = useState<Position | null>(null);
 
+  // Refetch the unfiltered total whenever the list changes so the header counter stays accurate.
   useEffect(() => {
-    fetchPositions().then(setPositions).finally(() => setLoading(false));
-  }, []);
+    fetchPositions().then((all) => setTotalCount(all.length)).catch(() => undefined);
+  }, [refreshTick]);
+
+  // Refetch from the backend whenever the status filter changes or a mutation occurred (server-side filtering).
+  useEffect(() => {
+    setLoading(true);
+    fetchPositions(filterStatus === 'Todas' ? undefined : filterStatus)
+      .then(setPositions)
+      .finally(() => setLoading(false));
+  }, [filterStatus, refreshTick]);
 
   const statuses: ('Todas' | PositionStatus)[] = ['Todas', 'Abierta', 'En proceso', 'Cubierta'];
 
-  const filtered = positions.filter(
-    (p) => filterStatus === 'Todas' || p.status === filterStatus
-  );
+  const filtered = positions;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -36,7 +45,7 @@ export default function PositionsPage() {
               Posiciones
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              {positions.length} posiciones registradas
+              {totalCount} posiciones registradas
             </p>
           </div>
           <button
@@ -81,14 +90,14 @@ export default function PositionsPage() {
               <PositionCard
                 key={pos.id}
                 position={pos}
-                onClick={() => navigate(`/positions/${pos.id}/match`)}
+                onClick={() => navigate(`/positions/${pos.id}`)}
                 onEdit={() => setEditingPosition(pos)}
               />
             ))
           ) : (
             <div className="col-span-2 text-center py-16 text-gray-400">
               <Building2 size={40} className="mx-auto mb-3 opacity-25" />
-              <p className="text-sm">{positions.length === 0 ? 'No hay posiciones. ¡Creá la primera!' : 'Sin resultados para este filtro'}</p>
+              <p className="text-sm">{totalCount === 0 ? 'No hay posiciones. ¡Creá la primera!' : 'Sin resultados para este filtro'}</p>
             </div>
           )}
         </div>
@@ -97,15 +106,15 @@ export default function PositionsPage() {
       {panelOpen && (
         <PositionFormPanel
           onClose={() => setPanelOpen(false)}
-          onSuccess={(p) => { setPositions(prev => [p, ...prev]); setPanelOpen(false); }}
+          onSuccess={() => { setRefreshTick(t => t + 1); setPanelOpen(false); }}
         />
       )}
       {editingPosition && (
         <EditPositionPanel
           position={editingPosition}
           onClose={() => setEditingPosition(null)}
-          onSuccess={(updated) => {
-            setPositions(prev => prev.map(p => p.id === updated.id ? updated : p));
+          onSuccess={() => {
+            setRefreshTick(t => t + 1);
             setEditingPosition(null);
           }}
         />
@@ -114,7 +123,7 @@ export default function PositionsPage() {
   );
 }
 
-function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSuccess: (p: Position) => void }) {
+function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [skillInput, setSkillInput] = useState('');
@@ -154,8 +163,8 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
     if (!title.trim() || !description.trim()) { setError('Título y descripción son requeridos.'); return; }
     setSaving(true); setError('');
     try {
-      const created = await createPosition({ title, description, requiredSkills: skills });
-      onSuccess(created);
+      await createPosition({ title, description, requiredSkills: skills });
+      onSuccess();
     } catch {
       setError('Error al guardar. Verificá que el backend esté corriendo.');
       setSaving(false);
@@ -317,7 +326,7 @@ function PositionCard({ position, onClick, onEdit }: { position: Position; onCli
 
       <div className="mt-4 pt-4 border-t border-gray-50 flex items-center justify-between cursor-pointer" onClick={onClick}>
         <span className="text-xs text-violet-600 font-medium group-hover:underline">
-          Ver detalle y match con IA →
+          Ver detalle →
         </span>
       </div>
     </div>
@@ -329,7 +338,7 @@ function EditPositionPanel({
 }: {
   position: Position;
   onClose: () => void;
-  onSuccess: (p: Position) => void;
+  onSuccess: () => void;
 }) {
   const [title, setTitle] = useState(position.title);
   const [description, setDescription] = useState('');
@@ -359,10 +368,10 @@ function EditPositionPanel({
     if (!title.trim()) { setError('El título es requerido.'); return; }
     setSaving(true); setError('');
     try {
-      const updated = await updatePosition(position.id, {
+      await updatePosition(position.id, {
         title, description, requiredSkills: skills, status: confirmedStatus,
       });
-      onSuccess(updated);
+      onSuccess();
     } catch {
       setError('Error al guardar. Verificá que el backend esté corriendo.');
       setSaving(false);
