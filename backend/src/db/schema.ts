@@ -46,8 +46,22 @@ db.exec(`
     required_skills_json TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'in-progress', 'covered')),
     project_manager_id TEXT NOT NULL,
+    assigned_talent_id TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    FOREIGN KEY (project_manager_id) REFERENCES users(id)
+    FOREIGN KEY (project_manager_id) REFERENCES users(id),
+    FOREIGN KEY (assigned_talent_id) REFERENCES talents(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS position_candidates (
+    id TEXT PRIMARY KEY,
+    position_id TEXT NOT NULL,
+    talent_id TEXT NOT NULL,
+    added_at TEXT NOT NULL DEFAULT (datetime('now')),
+    added_by TEXT NOT NULL,
+    UNIQUE(position_id, talent_id),
+    FOREIGN KEY (position_id) REFERENCES positions(id) ON DELETE CASCADE,
+    FOREIGN KEY (talent_id) REFERENCES talents(id),
+    FOREIGN KEY (added_by) REFERENCES users(id)
   );
 `);
 
@@ -100,5 +114,15 @@ if (!oldPm) {
 }
 
 console.log('Seed users: admin@talentmatch.com/admin123 | pm1@talentmatch.com/pm123 | pm2@talentmatch.com/pm456 | hr1@talentmatch.com/hr123 | hr2@talentmatch.com/hr456');
+
+// ── Schema migration: add assigned_talent_id to positions if missing ──────────────────────
+const positionsInfo = db.prepare("PRAGMA table_info(positions)").all() as { name: string }[];
+const hasAssignedTalentId = positionsInfo.some(col => col.name === 'assigned_talent_id');
+if (!hasAssignedTalentId) {
+  try {
+    db.exec('ALTER TABLE positions ADD COLUMN assigned_talent_id TEXT REFERENCES talents(id)');
+    console.log('Migration: positions.assigned_talent_id column added');
+  } catch { /* already exists */ }
+}
 
 export default db;

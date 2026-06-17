@@ -29,7 +29,18 @@ export interface Position {
   requiredSkills: Skill[];
   status: PositionStatus;
   projectManagerId: string;
+  assignedTalentId?: string;
   createdAt: string;
+}
+
+export interface PositionCandidate {
+  id: string;
+  positionId: string;
+  talentId: string;
+  talent: Talent;
+  addedAt: string;
+  addedBy: string;
+  addedByName?: string;
 }
 
 export interface CandidateMatch {

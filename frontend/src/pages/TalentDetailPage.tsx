@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Mail, Sparkles, Pencil } from 'lucide-react';
 import { fetchTalentById, updateTalentStatus } from '../services/talent.service';
 import type { TalentProfile } from '../data/talentDesignData';
@@ -10,6 +10,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 export default function TalentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const user = useCurrentUser();
   const canMutateTalent = user?.role === 'admin' || user?.role === 'hr';
 
@@ -33,10 +34,16 @@ export default function TalentDetailPage() {
     if (!id) return;
     setLoading(true);
     fetchTalentById(id)
-      .then(setTalent)
+      .then(t => {
+        setTalent(t);
+        // Auto-open interview modal when navigating from candidates panel
+        if (searchParams.get('interview') === '1') {
+          setInterviewOpen(true);
+        }
+      })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) {
     return (
