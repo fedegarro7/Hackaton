@@ -20,7 +20,8 @@ db.exec(`
     id TEXT PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL CHECK(role IN ('admin', 'project_manager')),
+    role TEXT NOT NULL CHECK(role IN ('admin', 'project_manager', 'hr')),
+    name TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -50,15 +51,54 @@ db.exec(`
   );
 `);
 
-const adminExists = db.prepare('SELECT id FROM users WHERE email = ?').get('admin@talentmatch.com');
-if (!adminExists) {
-  db.prepare('INSERT INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)').run(
-    'user-admin-001', 'admin@talentmatch.com', hashSync('admin123', 10), 'admin'
-  );
-  db.prepare('INSERT INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)').run(
-    'user-pm-001', 'pm@talentmatch.com', hashSync('pm123', 10), 'project_manager'
-  );
-  console.log('Seed: admin@talentmatch.com / admin123 | pm@talentmatch.com / pm123');
+// ── Schema migration: add 'hr' to role constraint and 'name' column if needed ─────────────
+const tableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get() as { sql: string } | undefined;
+if (tableInfo && !tableInfo.sql.includes("'hr'")) {
+  // Temporarily disable foreign keys to allow table reconstruction
+  db.pragma('foreign_keys = OFF');
+  db.exec(`
+    CREATE TABLE users_v2 (
+      id TEXT PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('admin', 'project_manager', 'hr')),
+      name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO users_v2 (id, email, password_hash, role, created_at)
+      SELECT id, email, password_hash, role, created_at FROM users;
+    DROP TABLE users;
+    ALTER TABLE users_v2 RENAME TO users;
+  `);
+  db.pragma('foreign_keys = ON');
+  console.log('Migration: users table updated to support hr role');
+} else if (tableInfo && !tableInfo.sql.toLowerCase().includes('name text')) {
+  // Add name column if missing (without migration needed since no constraint change)
+  try { db.exec('ALTER TABLE users ADD COLUMN name TEXT'); } catch { /* already exists */ }
 }
+
+// ── Seed test users ───────────────────────────────────────────────────────────────────────
+const SEED_USERS = [
+  { id: 'user-admin-001', email: 'admin@talentmatch.com',  password: 'admin123', role: 'admin',           name: 'Admin System' },
+  { id: 'user-pm-101',    email: 'pm1@talentmatch.com',    password: 'pm123',    role: 'project_manager', name: 'Ana Martínez' },
+  { id: 'user-pm-002',    email: 'pm2@talentmatch.com',    password: 'pm456',    role: 'project_manager', name: 'Bruno Sosa' },
+  { id: 'user-hr-001',    email: 'hr1@talentmatch.com',    password: 'hr123',    role: 'hr',              name: 'Carolina Díaz' },
+  { id: 'user-hr-002',    email: 'hr2@talentmatch.com',    password: 'hr456',    role: 'hr',              name: 'Diego Ramírez' },
+];
+
+const insertUser = db.prepare('INSERT OR IGNORE INTO users (id, email, password_hash, role, name) VALUES (?, ?, ?, ?, ?)');
+for (const u of SEED_USERS) {
+  insertUser.run(u.id, u.email, hashSync(u.password, 10), u.role, u.name);
+}
+
+// Keep backward-compat alias so existing tokens/tests for pm@talentmatch.com still work
+const oldPm = db.prepare('SELECT id FROM users WHERE email = ?').get('pm@talentmatch.com');
+if (!oldPm) {
+  db.prepare('INSERT OR IGNORE INTO users (id, email, password_hash, role, name) VALUES (?, ?, ?, ?, ?)').run(
+    'user-pm-001', 'pm@talentmatch.com', hashSync('pm123', 10), 'project_manager', 'PM Legacy'
+  );
+}
+
+console.log('Seed users: admin@talentmatch.com/admin123 | pm1@talentmatch.com/pm123 | pm2@talentmatch.com/pm456 | hr1@talentmatch.com/hr123 | hr2@talentmatch.com/hr456');
 
 export default db;

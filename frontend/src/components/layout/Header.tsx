@@ -12,9 +12,10 @@ interface HeaderProps {
 
 export default function Header({ sidebarOpen, onToggleSidebar, onOpenUserModal, user }: HeaderProps) {
   const location = useLocation();
-  // Derive two-letter initials from the local part of the email
-  const localPart = user?.email?.split('@')[0] ?? '';
-  const initials = (localPart.slice(0, 2)).toUpperCase() || 'U';
+  // Derive two-letter initials: first letter of each word in name, or fallback to email
+  const initials = user?.name
+    ? user.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
+    : (user?.email?.split('@')[0].slice(0, 2) ?? 'U').toUpperCase();
 
   // Find the active page label from the shared nav config
   const currentPage = NAV_ITEMS.find(item =>
@@ -67,7 +68,7 @@ export default function Header({ sidebarOpen, onToggleSidebar, onOpenUserModal, 
         </div>
         <div className="hidden sm:block text-left">
           <p className="text-xs font-medium text-gray-700 leading-tight max-w-[12rem] truncate">
-            {user?.email ?? ''}
+            {user?.name ?? user?.email ?? ''}
           </p>
           <p className="text-xs text-gray-500 leading-tight capitalize">
             {user?.role?.replace('_', ' ') ?? ''}

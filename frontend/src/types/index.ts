@@ -44,7 +44,8 @@ export interface CandidateMatch {
 export interface User {
   id: string;
   email: string;
-  role: 'admin' | 'project_manager';
+  role: 'admin' | 'project_manager' | 'hr';
+  name?: string;
 }
 
 export interface AuthResponse {

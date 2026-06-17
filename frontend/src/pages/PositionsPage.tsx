@@ -2,12 +2,14 @@
 // US08: Ver todas las posiciones con filtro por estado
 // US09: Actualizar o cerrar una posición
 // US13: Interpretación de posición en lenguaje natural (IA)
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Building2, X, Sparkles, Loader2, ChevronDown, ChevronUp, ShieldCheck, Check } from 'lucide-react';
+import { Plus, Building2, X, Sparkles, Loader2, ChevronDown, ChevronUp, ShieldCheck, Check, User } from 'lucide-react';
 import { type Position, type PositionStatus } from '../data/talentDesignData';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
 import { fetchPositions, createPosition, analyzePositionDescription, checkDescriptionBias, type BiasCheck } from '../services/position.service';
+import { fetchUsers, type AppUser } from '../services/api';
+import { useCurrentUser } from '../hooks/useCurrentUser';
 
 const BIAS_SCORE_COLOR = (score: number) =>
   score >= 80 ? { text: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', bar: '#10b981' }
@@ -16,29 +18,73 @@ const BIAS_SCORE_COLOR = (score: number) =>
 
 export default function PositionsPage() {
   const navigate = useNavigate();
+  const user = useCurrentUser();
+  const canCreate = user?.role === 'admin' || user?.role === 'project_manager';
+  const isPm = user?.role === 'project_manager';
+
   const [positions, setPositions] = useState<Position[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<'Todas' | PositionStatus>('Todas');
+  const [filterMine, setFilterMine] = useState(false);
+  const [filterManagerId, setFilterManagerId] = useState<string | undefined>(undefined);
   const [refreshTick, setRefreshTick] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
+
+  // Manager autocomplete
+  const [managers, setManagers] = useState<AppUser[]>([]);
+  const [managerSearch, setManagerSearch] = useState('');
+  const [managerDropOpen, setManagerDropOpen] = useState(false);
+  const managerRef = useRef<HTMLDivElement>(null);
+
+  // Load manager list for dropdown
+  useEffect(() => {
+    fetchUsers()
+      .then(users => setManagers(users.filter(u => u.role === 'project_manager' || u.role === 'admin')))
+      .catch(() => undefined);
+  }, []);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    if (!managerDropOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (managerRef.current && !managerRef.current.contains(e.target as Node)) setManagerDropOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [managerDropOpen]);
 
   // Refetch the unfiltered total whenever the list changes so the header counter stays accurate.
   useEffect(() => {
     fetchPositions().then((all) => setTotalCount(all.length)).catch(() => undefined);
   }, [refreshTick]);
 
-  // Refetch from the backend whenever the status filter changes or a mutation occurred (server-side filtering).
+  // Refetch from the backend whenever filters change or a mutation occurred.
   useEffect(() => {
     setLoading(true);
-    fetchPositions(filterStatus === 'Todas' ? undefined : filterStatus)
+    const params = {
+      status: filterStatus !== 'Todas' ? filterStatus : undefined,
+      mine: filterMine && isPm ? true : undefined,
+      managerId: !filterMine && filterManagerId ? filterManagerId : undefined,
+    };
+    fetchPositions(params)
       .then(setPositions)
       .finally(() => setLoading(false));
-  }, [filterStatus, refreshTick]);
+  }, [filterStatus, filterMine, filterManagerId, refreshTick, isPm]);
 
   const statuses: ('Todas' | PositionStatus)[] = ['Todas', 'Abierta', 'En proceso', 'Cubierta'];
 
-  const filtered = positions;
+  const filteredManagers = managers.filter(m =>
+    m.name.toLowerCase().includes(managerSearch.toLowerCase()) ||
+    m.email.toLowerCase().includes(managerSearch.toLowerCase())
+  );
+
+  const selectedManager = managers.find(m => m.id === filterManagerId);
+
+  const clearManagerFilter = () => {
+    setFilterManagerId(undefined);
+    setManagerSearch('');
+  };
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -52,36 +98,90 @@ export default function PositionsPage() {
               {totalCount} posiciones registradas
             </p>
           </div>
-          <button
-            onClick={() => setPanelOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition"
-            style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
-          >
-            <Plus size={16} />
-            Nueva posición
-          </button>
+          {canCreate && (
+            <button
+              onClick={() => setPanelOpen(true)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+            >
+              <Plus size={16} />
+              Nueva posición
+            </button>
+          )}
         </div>
 
-        {/* Status filter tabs */}
-        <div className="flex gap-2 mb-6 flex-wrap">
-          {statuses.map((s) => (
+        {/* Filter row */}
+        <div className="flex flex-wrap gap-3 mb-5 items-center">
+          {/* Status tabs */}
+          <div className="flex gap-2 flex-wrap">
+            {statuses.map((s) => (
+              <button
+                key={s}
+                onClick={() => setFilterStatus(s)}
+                className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+                  filterStatus === s
+                    ? 'text-white shadow-sm'
+                    : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-300'
+                }`}
+                style={filterStatus === s ? { background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' } : {}}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+
+          {/* "Ver mis posiciones" quick toggle — only for PM */}
+          {isPm && (
             <button
-              key={s}
-              onClick={() => setFilterStatus(s)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                filterStatus === s
-                  ? 'text-white shadow-sm'
-                  : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-300'
+              onClick={() => { setFilterMine(v => !v); clearManagerFilter(); }}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium transition-all border ${
+                filterMine
+                  ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                  : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300'
               }`}
-              style={
-                filterStatus === s
-                  ? { background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }
-                  : {}
-              }
             >
-              {s}
+              <User size={13} />
+              Mis posiciones
             </button>
-          ))}
+          )}
+
+          {/* Manager autocomplete filter — hidden when PM has "Mis posiciones" active */}
+          {!filterMine && (
+            <div className="relative" ref={managerRef}>
+              {selectedManager ? (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-violet-300 bg-violet-50 text-sm text-violet-800">
+                  <User size={13} />
+                  <span className="max-w-[140px] truncate">{selectedManager.name}</span>
+                  <button onClick={clearManagerFilter} className="hover:text-red-500 transition-colors ml-1">
+                    <X size={13} />
+                  </button>
+                </div>
+              ) : (
+                <input
+                  value={managerSearch}
+                  onChange={e => { setManagerSearch(e.target.value); setManagerDropOpen(true); }}
+                  onFocus={() => setManagerDropOpen(true)}
+                  placeholder="Filtrar por manager..."
+                  className="w-48 px-3 py-2 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
+                />
+              )}
+              {managerDropOpen && !selectedManager && filteredManagers.length > 0 && (
+                <div className="absolute top-full left-0 mt-1 w-64 bg-white border border-gray-100 rounded-xl shadow-lg z-20 overflow-hidden max-h-52 overflow-y-auto">
+                  <p className="px-3 pt-2 pb-1 text-[10px] font-medium text-gray-400 uppercase tracking-wide">Project Managers</p>
+                  {filteredManagers.map(m => (
+                    <button
+                      key={m.id}
+                      onClick={() => { setFilterManagerId(m.id); setManagerSearch(''); setManagerDropOpen(false); }}
+                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-violet-50 hover:text-violet-700 transition-colors"
+                    >
+                      <span className="font-medium">{m.name}</span>
+                      <span className="text-xs text-gray-400 ml-1.5">{m.email}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -89,8 +189,8 @@ export default function PositionsPage() {
             <div className="col-span-2 text-center py-16 text-gray-400">
               <p className="text-sm animate-pulse">Cargando posiciones...</p>
             </div>
-          ) : filtered.length > 0 ? (
-            filtered.map((pos) => (
+          ) : positions.length > 0 ? (
+            positions.map((pos) => (
               <PositionCard
                 key={pos.id}
                 position={pos}
@@ -106,7 +206,7 @@ export default function PositionsPage() {
         </div>
       </div>
 
-      {panelOpen && (
+      {panelOpen && canCreate && (
         <PositionFormPanel
           onClose={() => setPanelOpen(false)}
           onSuccess={() => { setRefreshTick(t => t + 1); setPanelOpen(false); }}
@@ -361,10 +461,12 @@ function PositionCard({ position, onClick }: { position: Position; onClick: () =
           <h3 className="font-semibold text-gray-900 text-sm group-hover:text-violet-700 transition-colors">
             {position.title}
           </h3>
-          <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1.5">
-            <Building2 size={11} />
-            {position.area || 'Sin área'}
-          </p>
+          {position.managerName && (
+            <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1.5">
+              <User size={11} />
+              {position.managerName}
+            </p>
+          )}
         </div>
         <PositionStatusBadge status={position.status} />
       </div>

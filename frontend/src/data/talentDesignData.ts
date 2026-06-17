@@ -34,6 +34,9 @@ export interface Position {
   seniority: Seniority;
   requiredSkills: string[];
   status: PositionStatus;
+  projectManagerId?: string;
+  managerName?: string;
+  managerEmail?: string;
 }
 
 export interface CandidateMatch {
