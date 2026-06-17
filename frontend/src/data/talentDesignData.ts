@@ -2,7 +2,7 @@
 // Used by the talent / positions / match screens for the hackathon demo.
 
 export type SkillLevel = 'básico' | 'intermedio' | 'avanzado';
-export type TalentStatus = 'Disponible' | 'Asignado';
+export type TalentStatus = 'Disponible' | 'Asignado' | 'Inactivo';
 export type Origin = 'Interno' | 'Externo';
 export type Seniority = 'Junior' | 'Semi-Senior' | 'Senior' | 'Tech Lead';
 export type PositionStatus = 'Abierta' | 'En proceso' | 'Cubierta';

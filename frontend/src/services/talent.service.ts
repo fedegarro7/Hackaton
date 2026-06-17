@@ -1,5 +1,5 @@
 import api from './api';
-import type { TalentProfile, Seniority, Origin, ExternalSource, SkillLevel } from '../data/talentDesignData';
+import type { TalentProfile, TalentStatus, Seniority, Origin, ExternalSource, SkillLevel } from '../data/talentDesignData';
 
 interface BackendTalent {
   id: string; name: string; email: string;
@@ -25,6 +25,12 @@ const levelToFront: Record<string, SkillLevel> = {
 const levelToBack: Record<SkillLevel, string> = {
   básico: 'basic', intermedio: 'intermediate', avanzado: 'advanced',
 };
+const statusToFront: Record<string, TalentStatus> = {
+  available: 'Disponible', assigned: 'Asignado', inactive: 'Inactivo',
+};
+const statusToBack: Record<TalentStatus, string> = {
+  Disponible: 'available', Asignado: 'assigned', Inactivo: 'inactive',
+};
 
 function toFront(t: BackendTalent): TalentProfile {
   const names = t.name.split(' ');
@@ -37,7 +43,7 @@ function toFront(t: BackendTalent): TalentProfile {
     origin: t.origin === 'internal' ? 'Interno' : 'Externo',
     source: t.source as ExternalSource | undefined,
     skills: t.skills.map(s => ({ name: s.name, level: levelToFront[s.level] ?? 'intermedio' })),
-    status: t.status === 'available' ? 'Disponible' : 'Asignado',
+    status: statusToFront[t.status] ?? 'Disponible',
     initials: names.map(n => n[0]).join('').slice(0, 2).toUpperCase(),
     color: colorFor(t.id),
   };
@@ -62,5 +68,28 @@ export async function createTalent(form: {
     status: 'available',
   };
   const { data } = await api.post<BackendTalent>('/api/talents', payload);
+  return toFront(data);
+}
+
+export async function updateTalent(id: string, form: {
+  name: string; email: string; role: string;
+  seniority: Seniority; origin: Origin; source?: ExternalSource;
+  skills: { name: string; level: SkillLevel }[];
+  status: TalentStatus;
+}): Promise<TalentProfile> {
+  const payload = {
+    name: form.name, email: form.email, role: form.role,
+    origin: form.origin === 'Interno' ? 'internal' : 'external',
+    seniority: seniorityToBack[form.seniority],
+    source: form.origin === 'Externo' ? form.source : undefined,
+    skills: form.skills.map(s => ({ name: s.name, level: levelToBack[s.level] })),
+    status: statusToBack[form.status],
+  };
+  const { data } = await api.put<BackendTalent>(`/api/talents/${id}`, payload);
+  return toFront(data);
+}
+
+export async function updateTalentStatus(id: string, status: TalentStatus): Promise<TalentProfile> {
+  const { data } = await api.patch<BackendTalent>(`/api/talents/${id}/status`, { status: statusToBack[status] });
   return toFront(data);
 }
