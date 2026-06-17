@@ -15,22 +15,22 @@ export default function PositionsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<'Todas' | PositionStatus>('Todas');
+  const [refreshTick, setRefreshTick] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingPosition, setEditingPosition] = useState<Position | null>(null);
 
-  // Fetch the unfiltered total once so the header and empty-state message
-  // can distinguish "no positions at all" from "none match this filter".
+  // Refetch the unfiltered total whenever the list changes so the header counter stays accurate.
   useEffect(() => {
     fetchPositions().then((all) => setTotalCount(all.length)).catch(() => undefined);
-  }, []);
+  }, [refreshTick]);
 
-  // Refetch from the backend whenever the status filter changes (server-side filtering).
+  // Refetch from the backend whenever the status filter changes or a mutation occurred (server-side filtering).
   useEffect(() => {
     setLoading(true);
     fetchPositions(filterStatus === 'Todas' ? undefined : filterStatus)
       .then(setPositions)
       .finally(() => setLoading(false));
-  }, [filterStatus]);
+  }, [filterStatus, refreshTick]);
 
   const statuses: ('Todas' | PositionStatus)[] = ['Todas', 'Abierta', 'En proceso', 'Cubierta'];
 
@@ -106,15 +106,15 @@ export default function PositionsPage() {
       {panelOpen && (
         <PositionFormPanel
           onClose={() => setPanelOpen(false)}
-          onSuccess={(p) => { setPositions(prev => [p, ...prev]); setTotalCount(c => c + 1); setPanelOpen(false); }}
+          onSuccess={() => { setRefreshTick(t => t + 1); setPanelOpen(false); }}
         />
       )}
       {editingPosition && (
         <EditPositionPanel
           position={editingPosition}
           onClose={() => setEditingPosition(null)}
-          onSuccess={(updated) => {
-            setPositions(prev => prev.map(p => p.id === updated.id ? updated : p));
+          onSuccess={() => {
+            setRefreshTick(t => t + 1);
             setEditingPosition(null);
           }}
         />
@@ -123,7 +123,7 @@ export default function PositionsPage() {
   );
 }
 
-function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSuccess: (p: Position) => void }) {
+function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [skillInput, setSkillInput] = useState('');
@@ -163,8 +163,8 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
     if (!title.trim() || !description.trim()) { setError('Título y descripción son requeridos.'); return; }
     setSaving(true); setError('');
     try {
-      const created = await createPosition({ title, description, requiredSkills: skills });
-      onSuccess(created);
+      await createPosition({ title, description, requiredSkills: skills });
+      onSuccess();
     } catch {
       setError('Error al guardar. Verificá que el backend esté corriendo.');
       setSaving(false);
@@ -338,7 +338,7 @@ function EditPositionPanel({
 }: {
   position: Position;
   onClose: () => void;
-  onSuccess: (p: Position) => void;
+  onSuccess: () => void;
 }) {
   const [title, setTitle] = useState(position.title);
   const [description, setDescription] = useState('');
@@ -368,10 +368,10 @@ function EditPositionPanel({
     if (!title.trim()) { setError('El título es requerido.'); return; }
     setSaving(true); setError('');
     try {
-      const updated = await updatePosition(position.id, {
+      await updatePosition(position.id, {
         title, description, requiredSkills: skills, status: confirmedStatus,
       });
-      onSuccess(updated);
+      onSuccess();
     } catch {
       setError('Error al guardar. Verificá que el backend esté corriendo.');
       setSaving(false);
