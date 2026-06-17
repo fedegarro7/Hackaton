@@ -5,7 +5,7 @@
 // US14: Búsqueda conversacional (IA)
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2, ClipboardList, LightbulbIcon, HelpCircle, Mic } from 'lucide-react';
+import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2, ClipboardList, LightbulbIcon, HelpCircle, Mic, Upload } from 'lucide-react';
 import {
   type TalentProfile,
   type TalentStatus,
@@ -18,10 +18,11 @@ import {
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, InputField,
 } from '../components/talent/DesignUI';
-import { fetchTalents, createTalent, updateTalent, ingestTalentFromText, deleteTalent, generateInterview } from '../services/talent.service';
+import { fetchTalents, createTalent, updateTalent, ingestTalentFromText, ingestTalentFromFile, deleteTalent, generateInterview } from '../services/talent.service';
 import { conversationalSearch } from '../services/search.service';
 import { useVoiceInput } from '../hooks/useVoiceInput';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { CV_MAX_FILE_BYTES, CV_ACCEPTED_EXTENSIONS } from '../config/upload';
 
 export default function TalentPage() {
   const currentUser = useCurrentUser();
@@ -556,8 +557,11 @@ export function TalentFormPanel({ onClose, onSuccess, onDelete, initialTalent }:
   // AI ingestion state
   const [aiOpen, setAiOpen] = useState(true);
   const [cvText, setCvText] = useState('');
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState('');
   const [ingesting, setIngesting] = useState(false);
   const [aiApplied, setAiApplied] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const levelMap: Record<string, SkillLevel> = {
     basic: 'básico', intermediate: 'intermedio', advanced: 'avanzado', expert: 'avanzado',
@@ -566,11 +570,28 @@ export function TalentFormPanel({ onClose, onSuccess, onDelete, initialTalent }:
     junior: 'Junior', 'semi-senior': 'Semi-Senior', senior: 'Senior', lead: 'Tech Lead', principal: 'Tech Lead',
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFileError('');
+    const file = e.target.files?.[0] ?? null;
+    if (!file) { setCvFile(null); return; }
+    if (file.size > CV_MAX_FILE_BYTES) {
+      setFileError(`El archivo supera el tamaño máximo permitido de ${Math.round(CV_MAX_FILE_BYTES / (1024 * 1024))} MB.`);
+      setCvFile(null);
+      e.target.value = '';
+      return;
+    }
+    setCvFile(file);
+    setCvText('');
+  };
+
   const handleIngest = async () => {
-    if (!cvText.trim()) return;
+    if (!cvFile && !cvText.trim()) return;
     setIngesting(true);
+    setFileError('');
     try {
-      const result = await ingestTalentFromText(cvText);
+      const result = cvFile
+        ? await ingestTalentFromFile(cvFile)
+        : await ingestTalentFromText(cvText);
       if (result.name) setName(result.name);
       if (result.email) setEmail(result.email);
       if (result.role) setRole(result.role);
@@ -664,7 +685,7 @@ export function TalentFormPanel({ onClose, onSuccess, onDelete, initialTalent }:
               <div className="flex items-center gap-2">
                 <Sparkles size={14} className="text-violet-500" />
                 <span className="text-sm font-medium text-violet-800">
-                  {aiApplied ? '✓ Perfil extraído con IA' : 'Pegar CV o perfil LinkedIn (IA)'}
+                  {aiApplied ? '✓ Perfil extraído con IA' : 'Subir o pegar CV (IA)'}
                 </span>
               </div>
               {aiOpen ? <ChevronDown size={14} className="text-violet-400 rotate-180" /> : <ChevronDown size={14} className="text-violet-400" />}
@@ -672,18 +693,67 @@ export function TalentFormPanel({ onClose, onSuccess, onDelete, initialTalent }:
             {aiOpen && (
               <div className="px-4 pb-4 space-y-3 border-t border-violet-100">
                 <p className="text-xs text-violet-600 mt-3">
-                  Pegá el texto del CV o el "Acerca de" de LinkedIn. La IA extraerá nombre, skills, seniority y más.
+                  Subí un archivo de CV (.docx o .txt, máximo {Math.round(CV_MAX_FILE_BYTES / (1024 * 1024))} MB) o pegá el texto directamente. La IA extraerá nombre, skills, seniority y más.
                 </p>
-                <textarea
-                  value={cvText}
-                  onChange={e => setCvText(e.target.value)}
-                  rows={4}
-                  placeholder="Pegá aquí el CV o perfil de LinkedIn..."
-                  className="w-full px-3 py-2.5 rounded-xl border border-violet-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition resize-none"
-                />
+
+                {/* File upload */}
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={CV_ACCEPTED_EXTENSIONS}
+                    aria-label="Subir archivo de CV"
+                    className="sr-only"
+                    id="cv-file-input"
+                    onChange={handleFileChange}
+                  />
+                  <label
+                    htmlFor="cv-file-input"
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-violet-200 bg-white cursor-pointer hover:border-violet-400 hover:bg-violet-50 transition text-sm text-violet-700 font-medium w-full"
+                  >
+                    <Upload size={14} className="text-violet-500 shrink-0" />
+                    {cvFile ? cvFile.name : 'Seleccionar archivo (.docx o .txt)'}
+                  </label>
+                  {fileError && (
+                    <p role="alert" className="mt-1.5 text-xs text-red-600 font-medium">
+                      {fileError}
+                    </p>
+                  )}
+                  {cvFile && (
+                    <button
+                      type="button"
+                      onClick={() => { setCvFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
+                      className="mt-1 text-xs text-violet-500 hover:text-violet-700 underline"
+                    >
+                      Quitar archivo
+                    </button>
+                  )}
+                </div>
+
+                {/* Divider */}
+                {!cvFile && (
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 border-t border-violet-100" />
+                    <span className="text-xs text-violet-400">o pegá el texto</span>
+                    <div className="flex-1 border-t border-violet-100" />
+                  </div>
+                )}
+
+                {/* Text paste */}
+                {!cvFile && (
+                  <textarea
+                    value={cvText}
+                    onChange={e => setCvText(e.target.value)}
+                    rows={4}
+                    aria-label="Pegar texto del CV"
+                    placeholder="Pegá aquí el CV o perfil de LinkedIn..."
+                    className="w-full px-3 py-2.5 rounded-xl border border-violet-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition resize-none"
+                  />
+                )}
+
                 <button
                   onClick={handleIngest}
-                  disabled={ingesting || !cvText.trim()}
+                  disabled={ingesting || (!cvFile && !cvText.trim())}
                   className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-60 transition"
                   style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
                 >
