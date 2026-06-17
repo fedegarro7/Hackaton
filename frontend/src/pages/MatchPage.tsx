@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ArrowLeft, Sparkles, Loader2, Building2, GraduationCap, AlertTriangle, CheckCircle2,
 } from 'lucide-react';
@@ -272,7 +272,13 @@ function CandidateMatchCard({ match, rank, isCovered, onSelect }: { match: Candi
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-semibold text-gray-900">{match.talent.name}</p>
+              <Link
+                to={`/talent/${match.talent.id}`}
+                className="font-semibold text-gray-900 hover:text-violet-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-sm"
+                aria-label={`Ver perfil de ${match.talent.name}`}
+              >
+                {match.talent.name}
+              </Link>
               <OriginBadge origin={match.talent.origin} />
               <StatusBadge status={match.talent.status} />
             </div>
