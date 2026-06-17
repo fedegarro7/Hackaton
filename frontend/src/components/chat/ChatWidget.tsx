@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import type { Talent } from '../../types';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -121,22 +122,30 @@ export default function ChatWidget() {
                   {msg.results && (
                     <ul className="mt-2 space-y-1" aria-label="Resultados de búsqueda">
                       {msg.results.slice(0, 5).map(t => (
-                        <li
-                          key={t.id}
-                          className="text-xs bg-blue-50 border border-blue-100 rounded-lg px-2 py-1.5"
-                        >
-                          <span className="font-semibold text-blue-700">{t.name}</span>
-                          {t.seniority && (
-                            <span className="text-gray-600"> · {t.seniority}</span>
-                          )}
-                          {t.skills.length > 0 && (
-                            <>
-                              <br />
-                              <span className="text-gray-500">
-                                {t.skills.slice(0, 3).map(s => s.name).join(', ')}
+                        <li key={t.id}>
+                          <Link
+                            to={`/talent/${t.id}`}
+                            onClick={() => setOpen(false)}
+                            className="block text-xs bg-blue-50 border border-blue-100 rounded-lg px-2 py-1.5 hover:bg-blue-100 transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-semibold text-blue-700">{t.name}</span>
+                              <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${t.origin === 'internal' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                                {t.origin === 'internal' ? 'Interno' : 'Externo'}
                               </span>
-                            </>
-                          )}
+                            </div>
+                            {t.seniority && (
+                              <span className="text-gray-600">{t.seniority}</span>
+                            )}
+                            {t.skills.length > 0 && (
+                              <>
+                                <br />
+                                <span className="text-gray-500">
+                                  {t.skills.slice(0, 3).map(s => s.name).join(', ')}
+                                </span>
+                              </>
+                            )}
+                          </Link>
                         </li>
                       ))}
                       {msg.results.length > 5 && (

@@ -67,6 +67,12 @@ router.post('/', authenticate, (req, res) => {
   res.status(201).json(parseTalent(created));
 });
 
+router.get('/:id', authenticate, (req, res) => {
+  const row = db.prepare('SELECT * FROM talents WHERE id = ?').get(req.params.id) as Record<string, unknown> | undefined;
+  if (!row) { res.status(404).json({ error: 'Talent not found' }); return; }
+  res.json(parseTalent(row));
+});
+
 router.patch('/:id/status', authenticate, (req, res) => {
   const { id } = req.params;
   const { status } = req.body as { status: string };

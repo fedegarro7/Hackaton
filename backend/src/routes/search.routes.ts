@@ -27,9 +27,30 @@ router.post('/conversational', authenticate, async (req, res) => {
 
   try {
     const results = await conversationalSearch(query, talents);
-    res.json(results);
+    res.json(results.results.map(r => r.talent));
   } catch (err) {
-    res.status(500).json({ error: 'Search failed', details: (err as Error).message });
+    // AI not available — fallback to keyword search
+    console.warn('AI search failed, using keyword fallback:', (err as Error).message);
+    const keywords = query
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(w => w.length > 2);
+
+    const matched = talents.filter(t => {
+      const haystack = [
+        t.name,
+        t.role ?? '',
+        t.seniority ?? '',
+        t.summary ?? '',
+        t.origin,
+        ...t.skills.map(s => s.name),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return keywords.some(kw => haystack.includes(kw));
+    });
+
+    res.json(matched);
   }
 });
 

@@ -4,6 +4,7 @@
 // US12: Ingesta de talento desde CV/LinkedIn (IA)
 // US14: Búsqueda conversacional (IA)
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2 } from 'lucide-react';
 import {
   type TalentProfile,
@@ -17,7 +18,7 @@ import {
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, InputField,
 } from '../components/talent/DesignUI';
-import { fetchTalents, createTalent, updateTalent, updateTalentStatus, ingestTalentFromText } from '../services/talent.service';
+import { fetchTalents, createTalent, updateTalent, updateTalentStatus, ingestTalentFromText, deleteTalent } from '../services/talent.service';
 import { conversationalSearch } from '../services/search.service';
 
 export default function TalentPage() {
@@ -94,7 +95,6 @@ export default function TalentPage() {
   };
 
   const openCreate = () => { setEditTalent(null); setPanelOpen(true); };
-  const openEdit = (talent: TalentProfile) => { setEditTalent(talent); setPanelOpen(true); };
   const closePanel = () => { setPanelOpen(false); setEditTalent(null); };
 
   const handlePanelSuccess = (saved: TalentProfile) => {
@@ -227,7 +227,6 @@ export default function TalentPage() {
                     key={talent.id}
                     talent={talent}
                     relevance={relevance}
-                    onEdit={() => openEdit(talent)}
                     onStatusChange={(status) => handleStatusChange(talent, status)}
                   />
                 ))}
@@ -266,7 +265,6 @@ export default function TalentPage() {
               <TalentCard
                 key={talent.id}
                 talent={talent}
-                onEdit={() => openEdit(talent)}
                 onStatusChange={(status) => handleStatusChange(talent, status)}
               />
             ))
@@ -351,19 +349,18 @@ function StatusDropdown({
 
 function TalentCard({
   talent,
-  onEdit,
   onStatusChange,
   relevance
 }: {
   talent: TalentProfile;
-  onEdit: () => void;
   onStatusChange: (status: TalentStatus) => void;
   relevance?: string;
 }) {
+  const navigate = useNavigate();
   return (
     <div
       className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-violet-200 transition-all cursor-pointer group relative"
-      onClick={onEdit}
+      onClick={() => navigate(`/talent/${talent.id}`)}
     >
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">
@@ -404,13 +401,14 @@ function TalentCard({
   );
 }
 
-interface TalentFormPanelProps {
+export interface TalentFormPanelProps {
   onClose: () => void;
   onSuccess: (t: TalentProfile) => void;
+  onDelete?: () => void;
   initialTalent?: TalentProfile;
 }
 
-function TalentFormPanel({ onClose, onSuccess, initialTalent }: TalentFormPanelProps) {
+export function TalentFormPanel({ onClose, onSuccess, onDelete, initialTalent }: TalentFormPanelProps) {
   const isEdit = Boolean(initialTalent);
 
   const [name, setName] = useState(initialTalent?.name ?? '');
@@ -421,12 +419,13 @@ function TalentFormPanel({ onClose, onSuccess, initialTalent }: TalentFormPanelP
   const [source, setSource] = useState<ExternalSource>(initialTalent?.source ?? 'LinkedIn');
   const [skills, setSkills] = useState<Skill[]>(initialTalent?.skills ?? []);
   const [status, setStatus] = useState<TalentStatus>(
-    // Allow editing to Disponible or Inactivo; Asignado remains read-only
     (initialTalent?.status === 'Asignado' ? 'Asignado' : initialTalent?.status) ?? 'Disponible',
   );
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillLevel, setNewSkillLevel] = useState<SkillLevel>('intermedio');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
 
   // AI ingestion state
@@ -489,6 +488,20 @@ function TalentFormPanel({ onClose, onSuccess, initialTalent }: TalentFormPanelP
     } catch {
       setError('Error al guardar. Verificá que el backend esté corriendo.');
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!initialTalent) return;
+    setDeleting(true);
+    setError('');
+    try {
+      await deleteTalent(initialTalent.id);
+      onDelete?.();
+    } catch {
+      setError('Error al eliminar. Intentá de nuevo.');
+      setDeleting(false);
+      setConfirmDelete(false);
     }
   };
 
@@ -713,6 +726,33 @@ function TalentFormPanel({ onClose, onSuccess, initialTalent }: TalentFormPanelP
         {/* Footer */}
         <div className="px-6 py-4 border-t border-gray-100 space-y-2">
           {error && <p className="text-xs text-red-500 text-center">{error}</p>}
+          {isEdit && onDelete && (
+            confirmDelete ? (
+              <div className="flex gap-2 items-center bg-red-50 border border-red-200 rounded-xl px-3 py-2.5">
+                <span className="text-xs text-red-700 flex-1">¿Confirmás la eliminación?</span>
+                <button
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="text-xs font-medium text-white bg-red-500 hover:bg-red-600 px-3 py-1.5 rounded-lg transition disabled:opacity-60"
+                >
+                  {deleting ? 'Eliminando...' : 'Sí, eliminar'}
+                </button>
+                <button
+                  onClick={() => setConfirmDelete(false)}
+                  className="text-xs text-gray-500 hover:text-gray-700 px-2 py-1.5"
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmDelete(true)}
+                className="w-full py-2 rounded-xl text-sm font-medium text-red-600 border border-red-200 hover:bg-red-50 transition"
+              >
+                Eliminar talento
+              </button>
+            )
+          )}
           <div className="flex gap-3">
             <button
               onClick={onClose}
