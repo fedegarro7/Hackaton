@@ -35,8 +35,21 @@ export interface Position {
   requiredSkills: string[];
   status: PositionStatus;
   projectManagerId?: string;
+  assignedTalentId?: string;
+  assignedTalentName?: string;
+  assignedTalentRole?: string;
+  candidateCount?: number;
   managerName?: string;
   managerEmail?: string;
+}
+
+export interface PositionCandidate {
+  id: string;
+  positionId: string;
+  talentId: string;
+  talent: TalentProfile;
+  addedAt: string;
+  addedByName?: string;
 }
 
 export interface CandidateMatch {
