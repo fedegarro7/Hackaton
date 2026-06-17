@@ -1,12 +1,13 @@
-// US02: Registrar talento (interno/externo)
-// US03: Editar talento y cambiar estado
+﻿// US02: Registrar talento (interno/externo)
+// US06: Editar estado y datos de un talento
 // US04: Filtrar pool por skill, seniority, origen, disponibilidad
 // US12: Ingesta de talento desde CV/LinkedIn (IA)
 // US14: Búsqueda conversacional (IA)
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2 } from 'lucide-react';
 import {
   type TalentProfile,
+  type TalentStatus,
   type Skill,
   type SkillLevel,
   type Seniority,
@@ -14,9 +15,9 @@ import {
   type ExternalSource,
 } from '../data/talentDesignData';
 import {
-  Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, SelectFilter, InputField,
+  Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, InputField,
 } from '../components/talent/DesignUI';
-import { fetchTalents, createTalent, ingestTalentFromText } from '../services/talent.service';
+import { fetchTalents, createTalent, updateTalent, updateTalentStatus, ingestTalentFromText } from '../services/talent.service';
 import { conversationalSearch } from '../services/search.service';
 
 export default function TalentPage() {
@@ -26,8 +27,9 @@ export default function TalentPage() {
   const [filterSkills, setFilterSkills] = useState<string[]>([]);
   const [filterSeniorities, setFilterSeniorities] = useState<string[]>([]);
   const [filterOrigins, setFilterOrigins] = useState<string[]>([]);
-  const [filterStatus, setFilterStatus] = useState('');
+  const [filterStatus, setFilterStatus] = useState<string[]>([]);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [editTalent, setEditTalent] = useState<TalentProfile | null>(null);
 
   // AI conversational search
   const [aiQuery, setAiQuery] = useState('');
@@ -52,37 +54,57 @@ export default function TalentPage() {
 
   useEffect(() => {
     setLoading(true);
-    // Pasar filtros de valor único al backend; multi-select se aplica en cliente
     fetchTalents({
       q: search || undefined,
       origin: filterOrigins.length === 1 ? filterOrigins[0] : undefined,
-      status: filterStatus || undefined,
+      status: filterStatus.length === 1 ? filterStatus[0] : undefined,
     }).then(setTalents).finally(() => setLoading(false));
   }, [search, filterOrigins, filterStatus]);
 
-  const hasFilters = search !== '' || filterSkills.length > 0 || filterSeniorities.length > 0 || filterOrigins.length > 0 || filterStatus !== '';
+  const hasFilters = search !== '' || filterSkills.length > 0 || filterSeniorities.length > 0 || filterOrigins.length > 0 || filterStatus.length > 0;
 
   const clearFilters = () => {
     setSearch('');
     setFilterSkills([]);
     setFilterSeniorities([]);
     setFilterOrigins([]);
-    setFilterStatus('');
+    setFilterStatus([]);
   };
 
   const skillOptions = ['React', 'Angular', '.NET', 'Python', 'AWS', 'SQL', 'TypeScript', 'Docker'];
   const seniorityOptions = ['Junior', 'Semi-Senior', 'Senior', 'Tech Lead'];
   const originOptions = ['Interno', 'Externo'];
+  const statusOptions = ['Disponible', 'Asignado', 'Inactivo'];
 
   const filtered = talents.filter((t) => {
-    // search, origin (1 valor) y status ya vienen filtrados del backend
-    // cliente filtra multi-select de skills y seniority
     const matchSkill = filterSkills.length === 0 || t.skills.some((s) => filterSkills.includes(s.name));
     const matchSeniority = filterSeniorities.length === 0 || filterSeniorities.includes(t.seniority);
-    // si hay múltiples orígenes seleccionados, filtrar en cliente
     const matchOrigin = filterOrigins.length <= 1 || filterOrigins.includes(t.origin);
-    return matchSkill && matchSeniority && matchOrigin;
+    const matchStatus = filterStatus.length === 0 || filterStatus.includes(t.status);
+    return matchSkill && matchSeniority && matchOrigin && matchStatus;
   });
+
+  const handleStatusChange = async (talent: TalentProfile, newStatus: TalentStatus) => {
+    try {
+      const updated = await updateTalentStatus(talent.id, newStatus);
+      setTalents(prev => prev.map(t => t.id === updated.id ? updated : t));
+    } catch {
+      // status change failure is non-blocking; user may retry
+    }
+  };
+
+  const openCreate = () => { setEditTalent(null); setPanelOpen(true); };
+  const openEdit = (talent: TalentProfile) => { setEditTalent(talent); setPanelOpen(true); };
+  const closePanel = () => { setPanelOpen(false); setEditTalent(null); };
+
+  const handlePanelSuccess = (saved: TalentProfile) => {
+    if (editTalent) {
+      setTalents(prev => prev.map(t => t.id === saved.id ? saved : t));
+    } else {
+      setTalents(prev => [saved, ...prev]);
+    }
+    closePanel();
+  };
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -98,7 +120,7 @@ export default function TalentPage() {
             </p>
           </div>
           <button
-            onClick={() => setPanelOpen(true)}
+            onClick={openCreate}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition-all"
             style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
           >
@@ -121,7 +143,7 @@ export default function TalentPage() {
           <MultiSelectFilter selected={filterSkills} onChange={setFilterSkills} options={skillOptions} placeholder="Skills" />
           <MultiSelectFilter selected={filterSeniorities} onChange={setFilterSeniorities} options={seniorityOptions} placeholder="Seniority" />
           <MultiSelectFilter selected={filterOrigins} onChange={setFilterOrigins} options={originOptions} placeholder="Origen" />
-          <SelectFilter value={filterStatus} onChange={setFilterStatus} options={['Disponible', 'Asignado', 'Inactivo']} placeholder="Estado" testId="filter-status" />
+          <MultiSelectFilter selected={filterStatus} onChange={setFilterStatus} options={statusOptions} placeholder="Estado" testId="filter-status" />
           {hasFilters && (
             <button
               onClick={clearFilters}
@@ -201,7 +223,13 @@ export default function TalentPage() {
             {!aiSearching && aiResults && aiResults.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {aiResults.map(({ talent, relevance }) => (
-                  <TalentCard key={talent.id} talent={talent} relevance={relevance} />
+                  <TalentCard
+                    key={talent.id}
+                    talent={talent}
+                    relevance={relevance}
+                    onEdit={() => openEdit(talent)}
+                    onStatusChange={(status) => handleStatusChange(talent, status)}
+                  />
                 ))}
               </div>
             )}
@@ -218,7 +246,7 @@ export default function TalentPage() {
           {[
             { label: 'Disponibles', value: talents.filter((t) => t.status === 'Disponible').length, color: 'text-emerald-600', bg: 'bg-emerald-50' },
             { label: 'Asignados', value: talents.filter((t) => t.status === 'Asignado').length, color: 'text-amber-600', bg: 'bg-amber-50' },
-            { label: 'Externos', value: talents.filter((t) => t.origin === 'Externo').length, color: 'text-purple-600', bg: 'bg-purple-50' },
+            { label: 'Inactivos', value: talents.filter((t) => t.status === 'Inactivo').length, color: 'text-gray-500', bg: 'bg-gray-50' },
           ].map((s) => (
             <div key={s.label} className={`${s.bg} rounded-xl p-4 border border-white`}>
               <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
@@ -234,7 +262,14 @@ export default function TalentPage() {
               <p className="text-sm animate-pulse">Cargando talentos...</p>
             </div>
           ) : filtered.length > 0 ? (
-            filtered.map((talent) => <TalentCard key={talent.id} talent={talent} />)
+            filtered.map((talent) => (
+              <TalentCard
+                key={talent.id}
+                talent={talent}
+                onEdit={() => openEdit(talent)}
+                onStatusChange={(status) => handleStatusChange(talent, status)}
+              />
+            ))
           ) : (
             <div className="col-span-3 text-center py-16 text-gray-400">
               <Users size={40} className="mx-auto mb-3 opacity-25" />
@@ -246,17 +281,90 @@ export default function TalentPage() {
 
       {panelOpen && (
         <TalentFormPanel
-          onClose={() => setPanelOpen(false)}
-          onSuccess={(t) => { setTalents(prev => [t, ...prev]); setPanelOpen(false); }}
+          initialTalent={editTalent ?? undefined}
+          onClose={closePanel}
+          onSuccess={handlePanelSuccess}
         />
       )}
     </div>
   );
 }
 
-function TalentCard({ talent, relevance }: { talent: TalentProfile; relevance?: string }) {
+/** Inline status quick-change dropdown (shown when clicking the status badge). */
+function StatusDropdown({
+  current,
+  onChange,
+}: {
+  current: TalentStatus;
+  onChange: (s: TalentStatus) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  // Only allow manual transition to Disponible or Inactivo
+  const allowedStatuses: TalentStatus[] = ['Disponible', 'Inactivo'];
+
   return (
-    <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-violet-200 transition-all cursor-pointer group">
+    <div className="relative" ref={ref} onClick={(e) => e.stopPropagation()}>
+      <button
+        onClick={() => setOpen((prev) => !prev)}
+        title="Cambiar estado"
+        className="inline-flex items-center focus:outline-none rounded-full transition-all hover:ring-2 hover:ring-violet-400/40 hover:brightness-95"
+      >
+        <StatusBadge status={current} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1.5 bg-white rounded-xl border border-gray-100 shadow-lg z-20 overflow-hidden min-w-[130px]">
+          <p className="px-3 pt-2 pb-1 text-[10px] font-medium text-gray-400 uppercase tracking-wide">
+            Cambiar estado
+          </p>
+          {allowedStatuses.map((s) => (
+            <button
+              key={s}
+              onClick={() => { onChange(s); setOpen(false); }}
+              className={`flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors hover:bg-gray-50 ${
+                current === s ? 'font-semibold text-violet-700' : 'text-gray-700'
+              }`}
+            >
+              {s === 'Disponible' && <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />}
+              {s === 'Inactivo' && <span className="w-2 h-2 rounded-full bg-gray-400 flex-shrink-0" />}
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TalentCard({
+  talent,
+  onEdit,
+  onStatusChange,
+  relevance
+}: {
+  talent: TalentProfile;
+  onEdit: () => void;
+  onStatusChange: (status: TalentStatus) => void;
+  relevance?: string;
+}) {
+  return (
+    <div
+      className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-violet-200 transition-all cursor-pointer group relative"
+      onClick={onEdit}
+    >
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">
           <Avatar initials={talent.initials} color={talent.color} />
@@ -267,7 +375,7 @@ function TalentCard({ talent, relevance }: { talent: TalentProfile; relevance?: 
             <p className="text-xs text-gray-500 mt-0.5">{talent.role}</p>
           </div>
         </div>
-        <StatusBadge status={talent.status} />
+        <StatusDropdown current={talent.status} onChange={onStatusChange} />
       </div>
 
       <div className="flex items-center gap-2 mb-4 flex-wrap">
@@ -296,14 +404,26 @@ function TalentCard({ talent, relevance }: { talent: TalentProfile; relevance?: 
   );
 }
 
-function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSuccess: (t: TalentProfile) => void }) {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState('');
-  const [seniority, setSeniority] = useState<Seniority>('Semi-Senior');
-  const [origin, setOrigin] = useState<Origin>('Interno');
-  const [source, setSource] = useState<ExternalSource>('LinkedIn');
-  const [skills, setSkills] = useState<Skill[]>([]);
+interface TalentFormPanelProps {
+  onClose: () => void;
+  onSuccess: (t: TalentProfile) => void;
+  initialTalent?: TalentProfile;
+}
+
+function TalentFormPanel({ onClose, onSuccess, initialTalent }: TalentFormPanelProps) {
+  const isEdit = Boolean(initialTalent);
+
+  const [name, setName] = useState(initialTalent?.name ?? '');
+  const [email, setEmail] = useState(initialTalent?.email ?? '');
+  const [role, setRole] = useState(initialTalent?.role ?? '');
+  const [seniority, setSeniority] = useState<Seniority>(initialTalent?.seniority ?? 'Semi-Senior');
+  const [origin, setOrigin] = useState<Origin>(initialTalent?.origin ?? 'Interno');
+  const [source, setSource] = useState<ExternalSource>(initialTalent?.source ?? 'LinkedIn');
+  const [skills, setSkills] = useState<Skill[]>(initialTalent?.skills ?? []);
+  const [status, setStatus] = useState<TalentStatus>(
+    // Allow editing to Disponible or Inactivo; Asignado remains read-only
+    (initialTalent?.status === 'Asignado' ? 'Asignado' : initialTalent?.status) ?? 'Disponible',
+  );
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillLevel, setNewSkillLevel] = useState<SkillLevel>('intermedio');
   const [saving, setSaving] = useState(false);
@@ -359,8 +479,13 @@ function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucces
     setSaving(true);
     setError('');
     try {
-      const created = await createTalent({ name, email, role, seniority, origin, source, skills });
-      onSuccess(created);
+      if (isEdit && initialTalent) {
+        const saved = await updateTalent(initialTalent.id, { name, email, role, seniority, origin, source, skills, status });
+        onSuccess(saved);
+      } else {
+        const created = await createTalent({ name, email, role, seniority, origin, source, skills });
+        onSuccess(created);
+      }
     } catch {
       setError('Error al guardar. Verificá que el backend esté corriendo.');
       setSaving(false);
@@ -374,8 +499,12 @@ function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucces
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div>
-            <h2 className="text-base font-semibold text-gray-900">Agregar talento</h2>
-            <p className="text-xs text-gray-500 mt-0.5">Completá el perfil del profesional</p>
+            <h2 className="text-base font-semibold text-gray-900">
+              {isEdit ? 'Editar talento' : 'Agregar talento'}
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {isEdit ? `Modificando perfil de ${initialTalent?.name}` : 'Completá el perfil del profesional'}
+            </p>
           </div>
           <button
             onClick={onClose}
@@ -388,8 +517,8 @@ function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucces
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
 
-          {/* AI CV Ingestion */}
-          <div className="rounded-xl border border-violet-200 bg-violet-50/50 overflow-hidden">
+          {/* AI CV Ingestion — only for new talent creation */}
+          {!isEdit && <div className="rounded-xl border border-violet-200 bg-violet-50/50 overflow-hidden">
             <button
               onClick={() => setAiOpen(o => !o)}
               className="w-full flex items-center justify-between px-4 py-3 text-left"
@@ -424,7 +553,7 @@ function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucces
                 </button>
               </div>
             )}
-          </div>
+          </div>}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Nombre completo</label>
@@ -496,6 +625,41 @@ function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucces
             </div>
           )}
 
+          {/* Status — edit mode only; Asignado is system-managed */}
+          {isEdit && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+              {status === 'Asignado' ? (
+                <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-700">
+                  <span className="w-2 h-2 rounded-full bg-amber-500 flex-shrink-0" />
+                  Asignado — vinculado a una posición activa
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  {(['Disponible', 'Inactivo'] as TalentStatus[]).map((s) => {
+                    const activeClass =
+                      s === 'Disponible'
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                        : 'border-gray-400 bg-gray-100 text-gray-600';
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => setStatus(s)}
+                        className={`flex-1 py-2.5 rounded-xl text-sm font-medium border transition-all ${
+                          status === s
+                            ? activeClass
+                            : 'border-gray-200 text-gray-600 hover:border-gray-300 bg-gray-50'
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Skills</label>
             <div className="flex flex-wrap gap-1.5 mb-3 p-3 rounded-xl bg-gray-50 border border-gray-200 min-h-[52px]">
@@ -562,7 +726,7 @@ function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucces
               className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90 flex items-center justify-center gap-2 disabled:opacity-60"
               style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
             >
-              {saving ? 'Guardando...' : <><CheckCircle2 size={15} /> Guardar</>}
+              {saving ? 'Guardando...' : <><CheckCircle2 size={15} /> {isEdit ? 'Actualizar' : 'Guardar'}</>}
             </button>
           </div>
         </div>

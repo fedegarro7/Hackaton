@@ -19,14 +19,10 @@ test.describe('US217 — Filtrar pool de talento por skill, seniority y estado',
     // Barra de búsqueda
     await expect(page.getByPlaceholder('Buscar por nombre o rol...')).toBeVisible();
 
-    // 4 selectores
-    const selects = page.locator('select');
-    await expect(selects).toHaveCount(4);
-
-    // El filtro de estado existe y tiene las opciones correctas
+    // El filtro de estado existe y muestra el placeholder correcto
     const statusFilter = page.getByTestId('filter-status');
     await expect(statusFilter).toBeVisible();
-    await expect(statusFilter.locator('option')).toHaveText(['Todos', 'Disponible', 'Asignado']);
+    await expect(statusFilter.locator('button').first()).toHaveText(/Estado/);
   });
 
   test('filtrar por estado Disponible oculta talentos Asignados', async ({ page }) => {
@@ -41,16 +37,24 @@ test.describe('US217 — Filtrar pool de talento por skill, seniority y estado',
     await page.getByRole('button', { name: /guardar/i }).click();
     await expect(page.getByText('Talento Disponible US217')).toBeVisible({ timeout: 8000 });
 
-    // Aplicar filtro Disponible — talento recién creado (status=available) debe seguir visible
-    await page.getByTestId('filter-status').selectOption('Disponible');
+    // Abrir el filtro de estado y seleccionar Disponible
+    await page.getByTestId('filter-status').locator('button').first().click();
+    await page.getByTestId('filter-status').getByRole('button', { name: 'Disponible' }).click();
+    await page.keyboard.press('Escape');
     await expect(page.getByText('Talento Disponible US217')).toBeVisible();
 
-    // Aplicar filtro Asignado — talento recién creado no debe aparecer
-    await page.getByTestId('filter-status').selectOption('Asignado');
+    // Deseleccionar Disponible y seleccionar Asignado — talento recién creado no debe aparecer
+    await page.getByTestId('filter-status').locator('button').first().click();
+    await page.getByTestId('filter-status').getByRole('button', { name: 'Disponible' }).click();
+    await page.getByTestId('filter-status').getByRole('button', { name: 'Asignado' }).click();
+    await page.keyboard.press('Escape');
     await expect(page.getByText('Talento Disponible US217')).not.toBeVisible();
 
-    // Reset a Todos — vuelve a aparecer
-    await page.getByTestId('filter-status').selectOption('Todos');
+    // Limpiar filtro de estado — vuelve a aparecer
+    await page.getByTestId('filter-status').locator('button').first().click({ force: true });
+    const clearBtn = page.getByTestId('filter-status').locator('button').first();
+    // Click the × button inside the filter to clear selection
+    await page.getByTestId('filter-status').getByText('×').click();
     await expect(page.getByText('Talento Disponible US217')).toBeVisible();
   });
 

@@ -67,6 +67,20 @@ router.post('/', authenticate, (req, res) => {
   res.status(201).json(parseTalent(created));
 });
 
+router.patch('/:id/status', authenticate, (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body as { status: string };
+  const validStatuses: Talent['status'][] = ['available', 'assigned', 'inactive'];
+  if (!validStatuses.includes(status as Talent['status'])) {
+    res.status(400).json({ error: 'Invalid status value' });
+    return;
+  }
+  const result = db.prepare('UPDATE talents SET status=? WHERE id=?').run(status, id);
+  if (result.changes === 0) { res.status(404).json({ error: 'Talent not found' }); return; }
+  const updated = db.prepare('SELECT * FROM talents WHERE id = ?').get(id) as Record<string, unknown>;
+  res.json(parseTalent(updated));
+});
+
 router.put('/:id', authenticate, (req, res) => {
   const { id } = req.params;
   const talent = req.body as Partial<Talent>;
