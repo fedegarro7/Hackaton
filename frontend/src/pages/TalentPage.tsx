@@ -4,7 +4,7 @@
 // US12: Ingesta de talento desde CV/LinkedIn (IA)
 // US14: Búsqueda conversacional (IA)
 import { useState, useEffect } from 'react';
-import { Users, Search, Plus, X, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2 } from 'lucide-react';
 import {
   type TalentProfile,
   type Skill,
@@ -14,35 +14,74 @@ import {
   type ExternalSource,
 } from '../data/talentDesignData';
 import {
-  Avatar, StatusBadge, OriginBadge, SkillChip, SelectFilter, InputField,
+  Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, SelectFilter, InputField,
 } from '../components/talent/DesignUI';
-import { fetchTalents, createTalent } from '../services/talent.service';
+import { fetchTalents, createTalent, ingestTalentFromText } from '../services/talent.service';
+import { conversationalSearch } from '../services/search.service';
 
 export default function TalentPage() {
   const [talents, setTalents] = useState<TalentProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterSkill, setFilterSkill] = useState('Todas');
-  const [filterSeniority, setFilterSeniority] = useState('Todos');
-  const [filterOrigin, setFilterOrigin] = useState('Todos');
+  const [filterSkills, setFilterSkills] = useState<string[]>([]);
+  const [filterSeniorities, setFilterSeniorities] = useState<string[]>([]);
+  const [filterOrigins, setFilterOrigins] = useState<string[]>([]);
+  const [filterStatus, setFilterStatus] = useState('');
   const [panelOpen, setPanelOpen] = useState(false);
 
-  useEffect(() => {
-    fetchTalents().then(setTalents).finally(() => setLoading(false));
-  }, []);
+  // AI conversational search
+  const [aiQuery, setAiQuery] = useState('');
+  const [aiResults, setAiResults] = useState<Array<{ talent: TalentProfile; relevance: string }> | null>(null);
+  const [aiSearching, setAiSearching] = useState(false);
+  const [queryHistory, setQueryHistory] = useState<string[]>([]);
 
-  const skillOptions = ['Todas', 'React', 'Angular', '.NET', 'Python', 'AWS', 'SQL', 'TypeScript', 'Docker'];
-  const seniorityOptions = ['Todos', 'Junior', 'Semi-Senior', 'Senior', 'Tech Lead'];
-  const originOptions = ['Todos', 'Interno', 'Externo'];
+  const handleAiSearch = async (q = aiQuery) => {
+    if (!q.trim()) return;
+    setAiSearching(true);
+    setAiResults(null);
+    try {
+      const results = await conversationalSearch(q);
+      setAiResults(results);
+      setQueryHistory(prev => [q, ...prev.filter(h => h !== q)].slice(0, 4));
+    } catch {
+      setAiResults([]);
+    } finally {
+      setAiSearching(false);
+    }
+  };
+
+  useEffect(() => {
+    setLoading(true);
+    // Pasar filtros de valor único al backend; multi-select se aplica en cliente
+    fetchTalents({
+      q: search || undefined,
+      origin: filterOrigins.length === 1 ? filterOrigins[0] : undefined,
+      status: filterStatus || undefined,
+    }).then(setTalents).finally(() => setLoading(false));
+  }, [search, filterOrigins, filterStatus]);
+
+  const hasFilters = search !== '' || filterSkills.length > 0 || filterSeniorities.length > 0 || filterOrigins.length > 0 || filterStatus !== '';
+
+  const clearFilters = () => {
+    setSearch('');
+    setFilterSkills([]);
+    setFilterSeniorities([]);
+    setFilterOrigins([]);
+    setFilterStatus('');
+  };
+
+  const skillOptions = ['React', 'Angular', '.NET', 'Python', 'AWS', 'SQL', 'TypeScript', 'Docker'];
+  const seniorityOptions = ['Junior', 'Semi-Senior', 'Senior', 'Tech Lead'];
+  const originOptions = ['Interno', 'Externo'];
 
   const filtered = talents.filter((t) => {
-    const matchSearch =
-      t.name.toLowerCase().includes(search.toLowerCase()) ||
-      t.role.toLowerCase().includes(search.toLowerCase());
-    const matchSkill = filterSkill === 'Todas' || t.skills.some((s) => s.name === filterSkill);
-    const matchSeniority = filterSeniority === 'Todos' || t.seniority === filterSeniority;
-    const matchOrigin = filterOrigin === 'Todos' || t.origin === filterOrigin;
-    return matchSearch && matchSkill && matchSeniority && matchOrigin;
+    // search, origin (1 valor) y status ya vienen filtrados del backend
+    // cliente filtra multi-select de skills y seniority
+    const matchSkill = filterSkills.length === 0 || t.skills.some((s) => filterSkills.includes(s.name));
+    const matchSeniority = filterSeniorities.length === 0 || filterSeniorities.includes(t.seniority);
+    // si hay múltiples orígenes seleccionados, filtrar en cliente
+    const matchOrigin = filterOrigins.length <= 1 || filterOrigins.includes(t.origin);
+    return matchSkill && matchSeniority && matchOrigin;
   });
 
   return (
@@ -79,10 +118,100 @@ export default function TalentPage() {
               className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
             />
           </div>
-          <SelectFilter value={filterSkill} onChange={setFilterSkill} options={skillOptions} />
-          <SelectFilter value={filterSeniority} onChange={setFilterSeniority} options={seniorityOptions} />
-          <SelectFilter value={filterOrigin} onChange={setFilterOrigin} options={originOptions} />
+          <MultiSelectFilter selected={filterSkills} onChange={setFilterSkills} options={skillOptions} placeholder="Skills" />
+          <MultiSelectFilter selected={filterSeniorities} onChange={setFilterSeniorities} options={seniorityOptions} placeholder="Seniority" />
+          <MultiSelectFilter selected={filterOrigins} onChange={setFilterOrigins} options={originOptions} placeholder="Origen" />
+          <SelectFilter value={filterStatus} onChange={setFilterStatus} options={['Disponible', 'Asignado', 'Inactivo']} placeholder="Estado" testId="filter-status" />
+          {hasFilters && (
+            <button
+              onClick={clearFilters}
+              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-500 hover:border-gray-300 hover:text-gray-700 bg-white transition whitespace-nowrap"
+              data-testid="clear-filters"
+            >
+              <X size={13} />
+              Limpiar
+            </button>
+          )}
         </div>
+
+        {/* AI Conversational Search */}
+        <div className="mb-6 rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 to-indigo-50 p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Sparkles size={15} className="text-violet-500" />
+            <span className="text-sm font-medium text-violet-800">Búsqueda con IA</span>
+            <span className="text-xs text-violet-400 ml-1">— describí quién buscás en lenguaje natural</span>
+          </div>
+          <div className="flex gap-2">
+            <input
+              value={aiQuery}
+              onChange={e => setAiQuery(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleAiSearch()}
+              placeholder='Ej: "senior Java disponible con experiencia en cloud" o "perfiles similares a Juan pero con más AWS"'
+              className="flex-1 px-3.5 py-2.5 rounded-xl border border-violet-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition"
+            />
+            <button
+              onClick={() => handleAiSearch()}
+              disabled={aiSearching || !aiQuery.trim()}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white disabled:opacity-60 transition whitespace-nowrap"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+            >
+              {aiSearching ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              {aiSearching ? 'Buscando...' : 'Buscar'}
+            </button>
+          </div>
+          {queryHistory.length > 0 && (
+            <div className="flex gap-2 mt-2.5 flex-wrap">
+              <span className="text-xs text-violet-400 self-center">Recientes:</span>
+              {queryHistory.map(h => (
+                <button key={h} onClick={() => { setAiQuery(h); handleAiSearch(h); }}
+                  className="text-xs px-2.5 py-1 rounded-full bg-white border border-violet-200 text-violet-700 hover:bg-violet-50 transition truncate max-w-[200px]">
+                  {h}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* AI Results */}
+        {(aiSearching || aiResults !== null) && (
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles size={14} className="text-violet-500" />
+                <span className="text-sm font-semibold text-gray-800">
+                  {aiSearching ? 'Analizando pool de talento...' : `${aiResults?.length ?? 0} resultado${aiResults?.length !== 1 ? 's' : ''} IA`}
+                </span>
+              </div>
+              {aiResults !== null && (
+                <button onClick={() => { setAiResults(null); setAiQuery(''); }}
+                  className="text-xs text-gray-400 hover:text-gray-600 transition">
+                  Limpiar
+                </button>
+              )}
+            </div>
+            {aiSearching && (
+              <div className="text-center py-8 text-violet-400">
+                <Loader2 size={24} className="animate-spin mx-auto mb-2" />
+                <p className="text-xs">grok-4.3 analizando perfiles...</p>
+              </div>
+            )}
+            {!aiSearching && aiResults !== null && aiResults.length === 0 && (
+              <p className="text-sm text-gray-400 text-center py-6">No se encontraron candidatos para esa búsqueda.</p>
+            )}
+            {!aiSearching && aiResults && aiResults.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {aiResults.map(({ talent, relevance }) => (
+                  <TalentCard key={talent.id} talent={talent} relevance={relevance} />
+                ))}
+              </div>
+            )}
+            {aiResults !== null && aiResults.length > 0 && (
+              <div className="mt-4 pt-4 border-t border-gray-100">
+                <p className="text-xs text-gray-400 text-center">↓ Pool completo</p>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Stats strip */}
         <div className="grid grid-cols-3 gap-4 mb-6">
@@ -125,7 +254,7 @@ export default function TalentPage() {
   );
 }
 
-function TalentCard({ talent }: { talent: TalentProfile }) {
+function TalentCard({ talent, relevance }: { talent: TalentProfile; relevance?: string }) {
   return (
     <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-violet-200 transition-all cursor-pointer group">
       <div className="flex items-start justify-between mb-4">
@@ -157,6 +286,12 @@ function TalentCard({ talent }: { talent: TalentProfile }) {
           <span className="text-xs text-gray-400 self-center">+{talent.skills.length - 4}</span>
         )}
       </div>
+      {relevance && (
+        <div className="mt-3 pt-3 border-t border-violet-100 flex items-start gap-1.5">
+          <Sparkles size={11} className="text-violet-400 mt-0.5 flex-shrink-0" />
+          <p className="text-xs text-violet-700 leading-relaxed">{relevance}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -173,6 +308,38 @@ function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucces
   const [newSkillLevel, setNewSkillLevel] = useState<SkillLevel>('intermedio');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  // AI ingestion state
+  const [aiOpen, setAiOpen] = useState(true);
+  const [cvText, setCvText] = useState('');
+  const [ingesting, setIngesting] = useState(false);
+  const [aiApplied, setAiApplied] = useState(false);
+
+  const levelMap: Record<string, SkillLevel> = {
+    basic: 'básico', intermediate: 'intermedio', advanced: 'avanzado', expert: 'avanzado',
+  };
+  const seniorityMap: Record<string, Seniority> = {
+    junior: 'Junior', 'semi-senior': 'Semi-Senior', senior: 'Senior', lead: 'Tech Lead', principal: 'Tech Lead',
+  };
+
+  const handleIngest = async () => {
+    if (!cvText.trim()) return;
+    setIngesting(true);
+    try {
+      const result = await ingestTalentFromText(cvText);
+      if (result.name) setName(result.name);
+      if (result.email) setEmail(result.email);
+      if (result.role) setRole(result.role);
+      if (result.seniority) setSeniority(seniorityMap[result.seniority] ?? 'Semi-Senior');
+      if (result.skills?.length) setSkills(result.skills.map(s => ({ name: s.name, level: levelMap[s.level] ?? 'intermedio' })));
+      setAiApplied(true);
+      setAiOpen(false);
+    } catch {
+      setError('Error al procesar con IA. Intentá de nuevo.');
+    } finally {
+      setIngesting(false);
+    }
+  };
 
   const addSkill = () => {
     const trimmed = newSkillName.trim();
@@ -220,6 +387,45 @@ function TalentFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucces
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+          {/* AI CV Ingestion */}
+          <div className="rounded-xl border border-violet-200 bg-violet-50/50 overflow-hidden">
+            <button
+              onClick={() => setAiOpen(o => !o)}
+              className="w-full flex items-center justify-between px-4 py-3 text-left"
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles size={14} className="text-violet-500" />
+                <span className="text-sm font-medium text-violet-800">
+                  {aiApplied ? '✓ Perfil extraído con IA' : 'Pegar CV o perfil LinkedIn (IA)'}
+                </span>
+              </div>
+              {aiOpen ? <ChevronDown size={14} className="text-violet-400 rotate-180" /> : <ChevronDown size={14} className="text-violet-400" />}
+            </button>
+            {aiOpen && (
+              <div className="px-4 pb-4 space-y-3 border-t border-violet-100">
+                <p className="text-xs text-violet-600 mt-3">
+                  Pegá el texto del CV o el "Acerca de" de LinkedIn. La IA extraerá nombre, skills, seniority y más.
+                </p>
+                <textarea
+                  value={cvText}
+                  onChange={e => setCvText(e.target.value)}
+                  rows={4}
+                  placeholder="Pegá aquí el CV o perfil de LinkedIn..."
+                  className="w-full px-3 py-2.5 rounded-xl border border-violet-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition resize-none"
+                />
+                <button
+                  onClick={handleIngest}
+                  disabled={ingesting || !cvText.trim()}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-60 transition"
+                  style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+                >
+                  {ingesting ? <><Loader2 size={13} className="animate-spin" /> Extrayendo...</> : <><Sparkles size={13} /> Extraer con IA</>}
+                </button>
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Nombre completo</label>
             <InputField value={name} onChange={setName} placeholder="Ana García" />

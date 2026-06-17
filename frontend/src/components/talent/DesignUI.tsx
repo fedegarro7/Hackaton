@@ -1,5 +1,6 @@
 // Shared presentational components ported from the Talent Match Figma design.
-import { ChevronDown, CheckCircle2, XCircle } from 'lucide-react';
+import { useRef, useEffect, useState } from 'react';
+import { ChevronDown, CheckCircle2, XCircle, Check } from 'lucide-react';
 import type {
   Skill, SkillLevel, TalentStatus, PositionStatus, Origin,
 } from '../../data/talentDesignData';
@@ -117,24 +118,123 @@ export function SkillChip({
   );
 }
 
+export function MultiSelectFilter({
+  selected,
+  onChange,
+  options,
+  placeholder,
+  testId,
+}: {
+  selected: string[];
+  onChange: (v: string[]) => void;
+  options: string[];
+  placeholder: string;
+  testId?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const toggle = (opt: string) =>
+    onChange(selected.includes(opt) ? selected.filter((s) => s !== opt) : [...selected, opt]);
+
+  const label =
+    selected.length === 0
+      ? placeholder
+      : selected.length === 1
+      ? selected[0]
+      : `${placeholder} (${selected.length})`;
+
+  const active = selected.length > 0;
+
+  return (
+    <div className="relative" ref={ref} data-testid={testId}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={`flex items-center gap-1.5 pl-3 pr-2.5 py-2.5 rounded-xl border text-sm transition cursor-pointer whitespace-nowrap ${
+          active
+            ? 'border-violet-400 bg-violet-50 text-violet-700 font-medium'
+            : 'border-gray-200 bg-white text-gray-400'
+        }`}
+      >
+        {label}
+        {active && (
+          <span
+            onClick={(e) => { e.stopPropagation(); onChange([]); }}
+            className="ml-0.5 text-violet-400 hover:text-violet-600 transition"
+          >
+            ×
+          </span>
+        )}
+        <ChevronDown size={13} className={`text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="absolute top-full mt-1.5 left-0 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[160px]">
+          {options.map((opt) => {
+            const checked = selected.includes(opt);
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => toggle(opt)}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-left hover:bg-gray-50 transition"
+              >
+                <span
+                  className={`w-4 h-4 rounded flex items-center justify-center border flex-shrink-0 transition ${
+                    checked ? 'bg-violet-600 border-violet-600' : 'border-gray-300'
+                  }`}
+                >
+                  {checked && <Check size={10} className="text-white" strokeWidth={3} />}
+                </span>
+                <span className={checked ? 'text-violet-700 font-medium' : 'text-gray-700'}>{opt}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SelectFilter({
   value,
   onChange,
   options,
+  placeholder,
+  testId,
 }: {
   value: string;
   onChange: (v: string) => void;
   options: string[];
+  placeholder?: string;
+  testId?: string;
 }) {
   return (
     <div className="relative">
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="appearance-none pl-3 pr-8 py-2.5 rounded-xl border border-gray-200 text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition cursor-pointer"
+        data-testid={testId}
+        className={`appearance-none pl-3 pr-8 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition cursor-pointer ${
+          value === '' ? 'text-gray-400' : 'text-gray-700'
+        }`}
       >
+        {placeholder && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
         {options.map((o) => (
-          <option key={o}>{o}</option>
+          <option key={o} value={o}>{o}</option>
         ))}
       </select>
       <ChevronDown

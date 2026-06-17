@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, Calendar, Sparkles, AlertCircle, Pencil } from 'lucide-react';
+import { ArrowLeft, Building2, Calendar, Sparkles, AlertCircle } from 'lucide-react';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
-import PositionFormPanel from '../components/talent/PositionFormPanel';
 import { fetchPosition, type PositionDetail } from '../services/position.service';
 
 export default function PositionDetailPage() {
@@ -11,7 +10,6 @@ export default function PositionDetailPage() {
   const [position, setPosition] = useState<PositionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editOpen, setEditOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -53,16 +51,7 @@ export default function PositionDetailPage() {
             <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm mb-6">
               <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
                 <h2 className="text-xl font-semibold text-gray-900">{position.title}</h2>
-                <div className="flex items-center gap-2">
-                  <PositionStatusBadge status={position.status} />
-                  <button
-                    onClick={() => setEditOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-violet-700 border border-violet-200 hover:bg-violet-50 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-                  >
-                    <Pencil size={13} />
-                    Editar
-                  </button>
-                </div>
+                <PositionStatusBadge status={position.status} />
               </div>
 
               <div className="flex items-center gap-4 text-sm text-gray-500 mb-5 flex-wrap">
@@ -119,14 +108,6 @@ export default function PositionDetailPage() {
           </>
         )}
       </div>
-
-      {editOpen && position && (
-        <PositionFormPanel
-          position={position}
-          onClose={() => setEditOpen(false)}
-          onUpdated={(p) => { setPosition(p); setEditOpen(false); }}
-        />
-      )}
     </div>
   );
 }

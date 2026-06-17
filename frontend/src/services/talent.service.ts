@@ -37,15 +37,39 @@ function toFront(t: BackendTalent): TalentProfile {
     origin: t.origin === 'internal' ? 'Interno' : 'Externo',
     source: t.source as ExternalSource | undefined,
     skills: t.skills.map(s => ({ name: s.name, level: levelToFront[s.level] ?? 'intermedio' })),
-    status: t.status === 'available' ? 'Disponible' : 'Asignado',
+    status: t.status === 'available' ? 'Disponible' : t.status === 'inactive' ? 'Inactivo' : 'Asignado',
     initials: names.map(n => n[0]).join('').slice(0, 2).toUpperCase(),
     color: colorFor(t.id),
   };
 }
 
-export async function fetchTalents(): Promise<TalentProfile[]> {
-  const { data } = await api.get<{ data: BackendTalent[] }>('/api/talents');
+export async function fetchTalents(params?: {
+  q?: string;
+  skill?: string;
+  seniority?: string;
+  origin?: string;
+  status?: string;
+}): Promise<TalentProfile[]> {
+  const query = new URLSearchParams();
+  if (params?.q) query.set('q', params.q);
+  if (params?.skill) query.set('skill', params.skill);
+  if (params?.seniority) query.set('seniority', params.seniority);
+  if (params?.origin) query.set('origin', params.origin === 'Interno' ? 'internal' : 'external');
+  if (params?.status) {
+    const map: Record<string, string> = { Disponible: 'available', Asignado: 'assigned', Inactivo: 'inactive' };
+    query.set('status', map[params.status] ?? params.status);
+  }
+  const qs = query.toString();
+  const { data } = await api.get<{ data: BackendTalent[] }>(`/api/talents${qs ? `?${qs}` : ''}`);
   return data.data.map(toFront);
+}
+
+export async function ingestTalentFromText(text: string): Promise<{
+  name?: string; email?: string; role?: string;
+  seniority?: string; skills?: { name: string; level: string }[]; summary?: string;
+}> {
+  const { data } = await api.post('/api/talents/ingest', { text });
+  return data;
 }
 
 export async function createTalent(form: {
