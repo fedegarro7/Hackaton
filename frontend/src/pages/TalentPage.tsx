@@ -4,7 +4,7 @@
 // US12: Ingesta de talento desde CV/LinkedIn (IA)
 // US14: Búsqueda conversacional (IA)
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Users, Search, Plus, X, ChevronDown, CheckCircle2, Sparkles, Loader2, ClipboardList, LightbulbIcon, HelpCircle, Mic, Upload } from 'lucide-react';
 import {
   type TalentProfile,
@@ -45,6 +45,7 @@ export default function TalentPage() {
   const [queryHistory, setQueryHistory] = useState<string[]>([]);
 
   const voice = useVoiceInput(setAiQuery);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const handleAiSearch = async (q = aiQuery) => {
     if (!q.trim()) return;
@@ -61,6 +62,22 @@ export default function TalentPage() {
       setAiSearching(false);
     }
   };
+
+  // Acciones del agente: ?ai=<consulta> ejecuta la búsqueda; ?nuevo=1 abre el alta.
+  useEffect(() => {
+    const ai = searchParams.get('ai');
+    const nuevo = searchParams.get('nuevo');
+    if (ai) {
+      setAiQuery(ai);
+      handleAiSearch(ai);
+    }
+    if (nuevo) {
+      setEditTalent(null);
+      setPanelOpen(true);
+    }
+    if (ai || nuevo) setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     setLoading(true);

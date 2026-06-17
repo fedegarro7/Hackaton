@@ -81,6 +81,18 @@ router.post('/agent', authenticate, async (req, res) => {
           posicionesAbiertas: openPositions,
         };
       },
+      resolver_posicion: (titulo) => {
+        const q = titulo.trim().toLowerCase();
+        const rows = db.prepare('SELECT id, title FROM positions').all() as Array<{ id: string; title: string }>;
+        const hit = rows.find(r => r.title.toLowerCase().includes(q)) ?? rows.find(r => q.includes(r.title.toLowerCase()));
+        return hit ?? null;
+      },
+      resolver_talento: (nombre) => {
+        const q = nombre.trim().toLowerCase();
+        const rows = db.prepare('SELECT id, name FROM talents').all() as Array<{ id: string; name: string }>;
+        const hit = rows.find(r => r.name.toLowerCase().includes(q)) ?? rows.find(r => q.includes(r.name.toLowerCase()));
+        return hit ?? null;
+      },
     });
     res.json(result);
   } catch (err) {

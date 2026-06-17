@@ -2,6 +2,9 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import './db/schema';
+// Seeds idempotentes (INSERT OR IGNORE): pueblan talentos y posiciones al arrancar.
+import './seed-talents';
+import './seed-positions';
 
 dotenv.config();
 

@@ -3,7 +3,7 @@
 // US09: Actualizar o cerrar una posición
 // US13: Interpretación de posición en lenguaje natural (IA)
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Building2, X, Sparkles, Loader2, ChevronDown, ChevronUp, ShieldCheck, Check, User } from 'lucide-react';
 import { type Position, type PositionStatus } from '../data/talentDesignData';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
@@ -30,6 +30,14 @@ export default function PositionsPage() {
   const [filterManagerId, setFilterManagerId] = useState<string | undefined>(undefined);
   const [refreshTick, setRefreshTick] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Acción del agente: ?nueva=1 abre el formulario de nueva posición.
+  useEffect(() => {
+    if (searchParams.get('nueva') && canCreate) setPanelOpen(true);
+    if (searchParams.get('nueva')) setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Manager autocomplete
   const [managers, setManagers] = useState<AppUser[]>([]);
