@@ -3,21 +3,25 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ArrowLeft, Sparkles, Loader2, Building2, AlertTriangle, CheckCircle2,
 } from 'lucide-react';
-import { type CandidateMatch, type Position } from '../data/talentDesignData';
+import { type CandidateMatch, type Position, type PositionCandidate, type PositionStatus } from '../data/talentDesignData';
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, PositionStatusBadge,
 } from '../components/talent/DesignUI';
-import { fetchPositions } from '../services/position.service';
+import { fetchPositions, fetchPositionCandidates } from '../services/position.service';
 import { runMatch, selectCandidate } from '../services/match.service';
 import ConfirmAssignModal from '../components/shared/ConfirmAssignModal';
+import CandidatesPanel from '../components/talent/CandidatesPanel';
+import { useCurrentUser } from '../hooks/useCurrentUser';
 
 export default function MatchPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const currentUser = useCurrentUser();
 
   const [position, setPosition] = useState<Position | null>(null);
   const [loadingPosition, setLoadingPosition] = useState(true);
+  const [candidates, setCandidates] = useState<PositionCandidate[]>([]);
   const [searching, setSearching] = useState(false);
   const [matches, setMatches] = useState<CandidateMatch[]>([]);
   const [searched, setSearched] = useState(false);
@@ -27,10 +31,19 @@ export default function MatchPage() {
   const [conflictError, setConflictError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchPositions()
-      .then(positions => setPosition(positions.find(p => p.id === id) ?? null))
-      .finally(() => setLoadingPosition(false));
+    if (!id) return;
+    Promise.all([
+      fetchPositions().then(positions => positions.find(p => p.id === id) ?? null),
+      fetchPositionCandidates(id).catch(() => [] as PositionCandidate[]),
+    ]).then(([pos, cands]) => {
+      setPosition(pos);
+      setCandidates(cands);
+    }).finally(() => setLoadingPosition(false));
   }, [id]);
+
+  const canManageCandidates = !!(
+    currentUser && position && (currentUser.role === 'admin' || currentUser.id === position.projectManagerId)
+  );
 
   const handleSearch = useCallback(async () => {
     if (!id) return;
@@ -64,9 +77,13 @@ export default function MatchPage() {
       setSelectedMatch(null);
       setToast(`${result.talentName} fue asignado a "${result.positionTitle}"`);
       setTimeout(() => setToast(null), 4000);
-      const positions = await fetchPositions();
+      const [positions, updatedCandidates] = await Promise.all([
+        fetchPositions(),
+        fetchPositionCandidates(id).catch(() => [] as PositionCandidate[]),
+      ]);
       const updated = positions.find(p => p.id === id) ?? null;
       setPosition(updated);
+      setCandidates(updatedCandidates);
       setMatches(prev => prev.filter(m => m.talent.id !== selectedMatch.talent.id));
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
@@ -224,6 +241,25 @@ export default function MatchPage() {
             </p>
           </div>
         )}
+
+        {/* Candidates panel — always visible so PM can manage the list alongside AI results */}
+        <div className="mt-8">
+          <CandidatesPanel
+            positionId={id ?? ''}
+            positionTitle={position.title}
+            positionStatus={position.status}
+            assignedTalentId={position.assignedTalentId}
+            candidates={candidates}
+            canManage={canManageCandidates}
+            onCandidatesChange={setCandidates}
+            onPositionStatusChange={(newStatus: PositionStatus) =>
+              setPosition(prev => prev ? { ...prev, status: newStatus } : prev)
+            }
+            onAssignedTalentIdChange={(talentId) =>
+              setPosition(prev => prev ? { ...prev, assignedTalentId: talentId } : prev)
+            }
+          />
+        </div>
 
         {selectedMatch && position && (
           <ConfirmAssignModal

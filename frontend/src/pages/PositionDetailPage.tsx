@@ -2,9 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Building2, Calendar, Sparkles, AlertCircle, Pencil } from 'lucide-react';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
-import { fetchPosition, updatePositionStatus, type PositionDetail } from '../services/position.service';
+import { fetchPosition, updatePositionStatus, fetchPositionCandidates, type PositionDetail } from '../services/position.service';
 import PositionFormPanel from '../components/talent/PositionFormPanel';
+import CandidatesPanel from '../components/talent/CandidatesPanel';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import type { PositionCandidate, PositionStatus } from '../data/talentDesignData';
 
 export default function PositionDetailPage() {
   const { id } = useParams();
@@ -12,6 +14,7 @@ export default function PositionDetailPage() {
   const user = useCurrentUser();
   const isAdmin = user?.role === 'admin';
   const [position, setPosition] = useState<PositionDetail | null>(null);
+  const [candidates, setCandidates] = useState<PositionCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editOpen, setEditOpen] = useState(false);
@@ -20,6 +23,8 @@ export default function PositionDetailPage() {
   const canEdit = isAdmin || (position !== null && user?.id === position.projectManagerId);
   // HR cannot change position status; only admin and PM owner can
   const canChangeStatus = isAdmin || (position !== null && user?.id === position.projectManagerId);
+  // Only admin or owning PM can manage candidates
+  const canManageCandidates = isAdmin || (position !== null && user?.id === position.projectManagerId);
 
   const handleStatusChange = async (newStatus: PositionDetail['status']) => {
     if (!position) return;
@@ -34,8 +39,11 @@ export default function PositionDetailPage() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    fetchPosition(id)
-      .then(setPosition)
+    Promise.all([fetchPosition(id), fetchPositionCandidates(id)])
+      .then(([pos, cands]) => {
+        setPosition(pos);
+        setCandidates(cands);
+      })
       .catch(() => setError('No se pudo cargar la posición.'))
       .finally(() => setLoading(false));
   }, [id]);
@@ -130,14 +138,34 @@ export default function PositionDetailPage() {
               </div>
             </div>
 
-            <button
-              onClick={() => navigate(`/positions/${position.id}/match`, { state: { autoSearch: true } })}
-              className="flex items-center gap-2.5 px-5 py-3 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90 shadow-lg shadow-violet-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
-            >
-              <Sparkles size={16} />
-              Buscar candidatos con IA
-            </button>
+            {position.status !== 'Cubierta' && (
+              <button
+                onClick={() => navigate(`/positions/${position.id}/match`, { state: { autoSearch: true } })}
+                className="flex items-center gap-2.5 px-5 py-3 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90 shadow-lg shadow-violet-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+              >
+                <Sparkles size={16} />
+                Buscar candidatos con IA
+              </button>
+            )}
+
+            <div className="mt-6">
+              <CandidatesPanel
+                positionId={position.id}
+                positionTitle={position.title}
+                positionStatus={position.status}
+                assignedTalentId={position.assignedTalentId}
+                candidates={candidates}
+                canManage={canManageCandidates}
+                onCandidatesChange={setCandidates}
+                onPositionStatusChange={(newStatus: PositionStatus) =>
+                  setPosition(prev => prev ? { ...prev, status: newStatus } : prev)
+                }
+                onAssignedTalentIdChange={(talentId) =>
+                  setPosition(prev => prev ? { ...prev, assignedTalentId: talentId } : prev)
+                }
+              />
+            </div>
           </>
         )}
       </div>

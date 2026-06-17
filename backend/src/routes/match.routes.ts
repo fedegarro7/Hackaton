@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { v4 as uuidv4 } from 'uuid';
 import db from '../db/schema';
 import { authenticate, type AuthRequest } from '../middleware/auth.middleware';
 import { matchCandidatesToPosition } from '../services/ai.service';
@@ -65,7 +66,16 @@ router.post('/:positionId/select/:talentId', authenticate, (req: AuthRequest, re
       );
 
       db.prepare('UPDATE talents SET status = ? WHERE id = ?').run('assigned', talentId);
-      db.prepare('UPDATE positions SET status = ? WHERE id = ?').run('covered', positionId);
+      db.prepare('UPDATE positions SET status = ?, assigned_talent_id = ? WHERE id = ?')
+        .run('covered', talentId, positionId);
+
+      // Ensure the talent is recorded as a candidate (for history)
+      const existing = db.prepare('SELECT id FROM position_candidates WHERE position_id = ? AND talent_id = ?')
+        .get(positionId, talentId);
+      if (!existing) {
+        db.prepare('INSERT INTO position_candidates (id, position_id, talent_id, added_by) VALUES (?, ?, ?, ?)')
+          .run(uuidv4(), positionId, talentId, (req as AuthRequest).user!.id);
+      }
 
       return { talentName: talent.name, positionTitle: position.title };
     });
