@@ -48,15 +48,16 @@ export default function ChatWidget() {
     setLoading(true);
 
     try {
-      const { data } = await api.post<Talent[]>('/api/search/conversational', { query: text });
+      const { data } = await api.post<{ results: Array<{ talent: Talent; relevance: string }> }>('/api/search/conversational', { query: text });
+      const talents = (data.results ?? []).map(r => r.talent);
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
         text:
-          data.length > 0
-            ? `Encontré ${data.length} talento${data.length !== 1 ? 's' : ''} que coinciden:`
+          talents.length > 0
+            ? `Encontré ${talents.length} talento${talents.length !== 1 ? 's' : ''} que coinciden:`
             : 'No encontré talentos que coincidan con tu búsqueda. Intentá con otros términos.',
-        results: data.length > 0 ? data : undefined,
+        results: talents.length > 0 ? talents : undefined,
       };
       setMessages(prev => [...prev, assistantMsg]);
     } catch {
