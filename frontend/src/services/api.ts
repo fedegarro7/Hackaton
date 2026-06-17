@@ -38,4 +38,12 @@ export const getUser = (): User | null => {
 export const setUser = (user: User) => localStorage.setItem('user', JSON.stringify(user));
 export const clearUser = () => localStorage.removeItem('user');
 
+export interface AppUser { id: string; email: string; name: string; role: string; }
+
+/** Returns all users — used for filter dropdowns. */
+export async function fetchUsers(): Promise<AppUser[]> {
+  const { data } = await api.get<AppUser[]>('/api/auth/users');
+  return data;
+}
+
 export default api;

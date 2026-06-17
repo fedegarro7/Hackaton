@@ -20,8 +20,9 @@ const NAV: { to: string; end: boolean; label: string; Icon: LucideIcon }[] = [
 
 export default function Sidebar({ open, onClose, user, onOpenUserModal }: SidebarProps) {
   const navigate = useNavigate();
-  const localPart = user?.email?.split('@')[0] ?? '';
-  const initials = localPart.slice(0, 2).toUpperCase() || 'U';
+  const initials = user?.name
+    ? user.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
+    : (user?.email?.split('@')[0].slice(0, 2) ?? 'U').toUpperCase();
 
   function handleLogout() {
     clearToken();
@@ -110,7 +111,7 @@ export default function Sidebar({ open, onClose, user, onOpenUserModal }: Sideba
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-white/90 truncate">
-                {user?.email ?? 'Usuario'}
+                {user?.name ?? user?.email ?? 'Usuario'}
               </p>
               <p className="text-xs text-white/40 truncate capitalize">
                 {user?.role?.replace('_', ' ') ?? ''}

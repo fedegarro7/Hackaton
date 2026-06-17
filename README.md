@@ -30,9 +30,26 @@ npm install
 npm run dev
 ```
 
-Usuarios seed:
-- `admin@talentmatch.com` / `admin123`
-- `pm@talentmatch.com` / `pm123`
+### Usuarios y roles
+
+La aplicación maneja tres roles:
+
+| Rol | Permisos |
+|-----|----------|
+| `admin` | Acceso total a todas las funcionalidades (posiciones y talento) |
+| `project_manager` | Crea y gestiona sus propias posiciones. No puede crear ni editar talento |
+| `hr` | Crea y gestiona el pool de talento. No puede crear ni editar posiciones |
+
+**Usuarios seed (creados automáticamente al iniciar el backend):**
+
+| Email | Contraseña | Rol | Nombre |
+|-------|-----------|-----|--------|
+| `admin@talentmatch.com` | `admin123` | admin | Admin System |
+| `pm1@talentmatch.com` | `pm123` | project_manager | Ana Martínez |
+| `pm2@talentmatch.com` | `pm456` | project_manager | Bruno Sosa |
+| `hr1@talentmatch.com` | `hr123` | hr | Carolina Díaz |
+| `hr2@talentmatch.com` | `hr456` | hr | Diego Ramírez |
+| `pm@talentmatch.com` | `pm123` | project_manager | PM Legacy _(compatibilidad con tests)_ |
 
 ### Frontend
 

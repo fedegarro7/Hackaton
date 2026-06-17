@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import db from '../db/schema';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, requireAnyRole } from '../middleware/auth.middleware';
 import { ingestTalentFromText, generateInterviewGuide } from '../services/ai.service';
 import type { Talent, Skill } from '../types';
 
@@ -43,7 +43,7 @@ router.get('/', authenticate, (req, res) => {
   res.json({ data: rows.map(parseTalent), total: rows.length });
 });
 
-router.post('/ingest', authenticate, async (req, res) => {
+router.post('/ingest', authenticate, requireAnyRole('admin', 'hr'), async (req, res) => {
   const { text } = req.body as { text: string };
   if (!text) { res.status(400).json({ error: 'text is required' }); return; }
   try {
@@ -65,7 +65,7 @@ router.post('/:id/interview', authenticate, async (req, res) => {
   }
 });
 
-router.post('/', authenticate, (req, res) => {
+router.post('/', authenticate, requireAnyRole('admin', 'hr'), (req, res) => {
   const talent = req.body as Omit<Talent, 'id' | 'createdAt'>;
   const id = uuidv4();
   db.prepare(`
@@ -84,7 +84,7 @@ router.get('/:id', authenticate, (req, res) => {
   res.json(parseTalent(row));
 });
 
-router.patch('/:id/status', authenticate, (req, res) => {
+router.patch('/:id/status', authenticate, requireAnyRole('admin', 'hr'), (req, res) => {
   const { id } = req.params;
   const { status } = req.body as { status: string };
   const validStatuses: Talent['status'][] = ['available', 'assigned', 'inactive'];
@@ -98,7 +98,7 @@ router.patch('/:id/status', authenticate, (req, res) => {
   res.json(parseTalent(updated));
 });
 
-router.put('/:id', authenticate, (req, res) => {
+router.put('/:id', authenticate, requireAnyRole('admin', 'hr'), (req, res) => {
   const { id } = req.params;
   const talent = req.body as Partial<Talent>;
   const result = db.prepare(`
@@ -112,7 +112,7 @@ router.put('/:id', authenticate, (req, res) => {
   res.json(parseTalent(updated));
 });
 
-router.delete('/:id', authenticate, (req, res) => {
+router.delete('/:id', authenticate, requireAnyRole('admin', 'hr'), (req, res) => {
   const result = db.prepare('DELETE FROM talents WHERE id = ?').run(req.params.id);
   if (result.changes === 0) { res.status(404).json({ error: 'Talent not found' }); return; }
   res.status(204).send();

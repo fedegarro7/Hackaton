@@ -16,6 +16,11 @@ export default function PositionDetailPage() {
   const [error, setError] = useState('');
   const [editOpen, setEditOpen] = useState(false);
 
+  // Can edit/delete if admin, or if the current user is the owning PM
+  const canEdit = isAdmin || (position !== null && user?.id === position.projectManagerId);
+  // HR cannot change position status; only admin and PM owner can
+  const canChangeStatus = isAdmin || (position !== null && user?.id === position.projectManagerId);
+
   const handleStatusChange = async (newStatus: PositionDetail['status']) => {
     if (!position) return;
     try {
@@ -67,8 +72,10 @@ export default function PositionDetailPage() {
               <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
                 <h2 className="text-xl font-semibold text-gray-900">{position.title}</h2>
               <div className="flex items-center gap-3 flex-wrap">
-                <PositionStatusDropdown current={position.status} onChange={handleStatusChange} />
-                {isAdmin && (
+                {canChangeStatus
+                  ? <PositionStatusDropdown current={position.status} onChange={handleStatusChange} />
+                  : <PositionStatusBadge status={position.status} />}
+                {canEdit && (
                   <button
                     onClick={() => setEditOpen(true)}
                     className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:border-violet-400 hover:text-violet-700 transition-colors"
@@ -135,7 +142,7 @@ export default function PositionDetailPage() {
         )}
       </div>
 
-      {editOpen && isAdmin && position && (
+      {editOpen && canEdit && position && (
         <PositionFormPanel
           position={position}
           onClose={() => setEditOpen(false)}
