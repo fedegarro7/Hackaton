@@ -102,3 +102,21 @@ export async function updatePosition(id: string, form: {
   const { data } = await api.put<BackendPosition>(`/api/positions/${id}`, payload);
   return toDetail(data);
 }
+
+/** Updates only the status of a position (quick change from the card). */
+export async function updatePositionStatus(id: string, status: PositionStatus): Promise<Position> {
+  const current = await fetchPosition(id);
+  const payload = {
+    title: current.title,
+    description: current.description,
+    requiredSkills: current.requiredSkills.map(s => ({ name: s, level: 'intermediate' })),
+    status: statusToBack[status],
+  };
+  const { data } = await api.put<BackendPosition>(`/api/positions/${id}`, payload);
+  return toFront(data);
+}
+
+/** Deletes a position by id. */
+export async function deletePosition(id: string): Promise<void> {
+  await api.delete(`/api/positions/${id}`);
+}

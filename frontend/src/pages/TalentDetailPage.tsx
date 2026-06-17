@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Mail, Sparkles, Pencil } from 'lucide-react';
-import { fetchTalentById } from '../services/talent.service';
+import { fetchTalentById, updateTalentStatus } from '../services/talent.service';
 import type { TalentProfile } from '../data/talentDesignData';
 import { Avatar, StatusBadge, OriginBadge, SkillChip } from '../components/talent/DesignUI';
-import { TalentFormPanel } from './TalentPage';
+import { TalentFormPanel, StatusDropdown } from './TalentPage';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 
 export default function TalentDetailPage() {
@@ -17,6 +17,16 @@ export default function TalentDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+
+  const handleStatusChange = async (newStatus: TalentProfile['status']) => {
+    if (!talent) return;
+    try {
+      const updated = await updateTalentStatus(talent.id, newStatus);
+      setTalent(updated);
+    } catch {
+      // non-blocking
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -79,7 +89,7 @@ export default function TalentDetailPage() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <StatusBadge status={talent.status} />
+              <StatusDropdown current={talent.status} onChange={handleStatusChange} />
               {isAdmin && (
                 <button
                   onClick={() => setEditOpen(true)}

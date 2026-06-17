@@ -18,7 +18,7 @@ import {
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, MultiSelectFilter, InputField,
 } from '../components/talent/DesignUI';
-import { fetchTalents, createTalent, updateTalent, updateTalentStatus, ingestTalentFromText, deleteTalent } from '../services/talent.service';
+import { fetchTalents, createTalent, updateTalent, ingestTalentFromText, deleteTalent } from '../services/talent.service';
 import { conversationalSearch } from '../services/search.service';
 
 export default function TalentPage() {
@@ -84,15 +84,6 @@ export default function TalentPage() {
     const matchStatus = filterStatus.length === 0 || filterStatus.includes(t.status);
     return matchSkill && matchSeniority && matchOrigin && matchStatus;
   });
-
-  const handleStatusChange = async (talent: TalentProfile, newStatus: TalentStatus) => {
-    try {
-      const updated = await updateTalentStatus(talent.id, newStatus);
-      setTalents(prev => prev.map(t => t.id === updated.id ? updated : t));
-    } catch {
-      // status change failure is non-blocking; user may retry
-    }
-  };
 
   const openCreate = () => { setEditTalent(null); setPanelOpen(true); };
   const closePanel = () => { setPanelOpen(false); setEditTalent(null); };
@@ -227,7 +218,6 @@ export default function TalentPage() {
                     key={talent.id}
                     talent={talent}
                     relevance={relevance}
-                    onStatusChange={(status) => handleStatusChange(talent, status)}
                   />
                 ))}
               </div>
@@ -265,7 +255,6 @@ export default function TalentPage() {
               <TalentCard
                 key={talent.id}
                 talent={talent}
-                onStatusChange={(status) => handleStatusChange(talent, status)}
               />
             ))
           ) : (
@@ -289,7 +278,7 @@ export default function TalentPage() {
 }
 
 /** Inline status quick-change dropdown (shown when clicking the status badge). */
-function StatusDropdown({
+export function StatusDropdown({
   current,
   onChange,
 }: {
@@ -349,11 +338,9 @@ function StatusDropdown({
 
 function TalentCard({
   talent,
-  onStatusChange,
   relevance
 }: {
   talent: TalentProfile;
-  onStatusChange: (status: TalentStatus) => void;
   relevance?: string;
 }) {
   const navigate = useNavigate();
@@ -372,7 +359,7 @@ function TalentCard({
             <p className="text-xs text-gray-500 mt-0.5">{talent.role}</p>
           </div>
         </div>
-        <StatusDropdown current={talent.status} onChange={onStatusChange} />
+        <StatusBadge status={talent.status} />
       </div>
 
       <div className="flex items-center gap-2 mb-4 flex-wrap">
