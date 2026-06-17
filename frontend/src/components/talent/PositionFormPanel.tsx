@@ -1,8 +1,8 @@
 // US07/US09: Panel de formulario para crear y editar posiciones
 import { useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Plus, X, Trash2 } from 'lucide-react';
 import type { Position, PositionStatus } from '../../data/talentDesignData';
-import { createPosition, updatePosition, type PositionDetail } from '../../services/position.service';
+import { createPosition, updatePosition, deletePosition, type PositionDetail } from '../../services/position.service';
 
 interface PositionFormPanelProps {
   /** When provided, the panel works in edit mode for this position. */
@@ -10,6 +10,8 @@ interface PositionFormPanelProps {
   onClose: () => void;
   onCreated?: (p: Position) => void;
   onUpdated?: (p: PositionDetail) => void;
+  /** Called after the position is deleted (edit mode only). */
+  onDelete?: () => void;
 }
 
 const STATUS_OPTIONS: PositionStatus[] = ['Abierta', 'En proceso', 'Cubierta'];
@@ -18,7 +20,7 @@ const STATUS_OPTIONS: PositionStatus[] = ['Abierta', 'En proceso', 'Cubierta'];
  * Side panel to create or edit a position.
  * In edit mode it also allows changing the status.
  */
-export default function PositionFormPanel({ position, onClose, onCreated, onUpdated }: PositionFormPanelProps) {
+export default function PositionFormPanel({ position, onClose, onCreated, onUpdated, onDelete }: PositionFormPanelProps) {
   const isEdit = Boolean(position);
   const [title, setTitle] = useState(position?.title ?? '');
   const [description, setDescription] = useState(position?.description ?? '');
@@ -26,6 +28,7 @@ export default function PositionFormPanel({ position, onClose, onCreated, onUpda
   const [skillInput, setSkillInput] = useState('');
   const [skills, setSkills] = useState<string[]>(position?.requiredSkills ?? []);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
   const addSkill = () => {
@@ -67,6 +70,18 @@ export default function PositionFormPanel({ position, onClose, onCreated, onUpda
     } catch {
       setError('Error al guardar. Verificá que el backend esté corriendo.');
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!position) return;
+    setDeleting(true); setError('');
+    try {
+      await deletePosition(position.id);
+      onDelete?.();
+    } catch {
+      setError('Error al eliminar. Verificá que el backend esté corriendo.');
+      setDeleting(false);
     }
   };
 
@@ -137,11 +152,21 @@ export default function PositionFormPanel({ position, onClose, onCreated, onUpda
 
         <div className="px-6 py-4 border-t border-gray-100 space-y-2">
           {error && <p className="text-xs text-red-500 text-center">{error}</p>}
+          {isEdit && onDelete && (
+            <button
+              onClick={handleDelete}
+              disabled={deleting || saving}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-red-200 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60 transition"
+            >
+              <Trash2 size={14} />
+              {deleting ? 'Eliminando...' : 'Eliminar posición'}
+            </button>
+          )}
           <div className="flex gap-3">
             <button onClick={onClose} className="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">
               Cancelar
             </button>
-            <button onClick={handleSave} disabled={saving}
+            <button onClick={handleSave} disabled={saving || deleting}
               className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-white hover:opacity-90 disabled:opacity-60 transition-all"
               style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}>
               {saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Guardar posición'}

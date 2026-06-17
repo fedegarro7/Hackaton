@@ -1,15 +1,30 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, Calendar, Sparkles, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Building2, Calendar, Sparkles, AlertCircle, Pencil } from 'lucide-react';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
-import { fetchPosition, type PositionDetail } from '../services/position.service';
+import { fetchPosition, updatePositionStatus, type PositionDetail } from '../services/position.service';
+import PositionFormPanel from '../components/talent/PositionFormPanel';
+import { useCurrentUser } from '../hooks/useCurrentUser';
 
 export default function PositionDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const user = useCurrentUser();
+  const isAdmin = user?.role === 'admin';
   const [position, setPosition] = useState<PositionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [editOpen, setEditOpen] = useState(false);
+
+  const handleStatusChange = async (newStatus: PositionDetail['status']) => {
+    if (!position) return;
+    try {
+      const updated = await updatePositionStatus(position.id, newStatus);
+      setPosition(prev => prev ? { ...prev, status: updated.status } : prev);
+    } catch {
+      // non-blocking
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -51,7 +66,18 @@ export default function PositionDetailPage() {
             <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm mb-6">
               <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
                 <h2 className="text-xl font-semibold text-gray-900">{position.title}</h2>
-                <PositionStatusBadge status={position.status} />
+              <div className="flex items-center gap-3 flex-wrap">
+                <PositionStatusDropdown current={position.status} onChange={handleStatusChange} />
+                {isAdmin && (
+                  <button
+                    onClick={() => setEditOpen(true)}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-sm text-gray-600 hover:border-violet-400 hover:text-violet-700 transition-colors"
+                  >
+                    <Pencil size={13} />
+                    Editar
+                  </button>
+                )}
+              </div>
               </div>
 
               <div className="flex items-center gap-4 text-sm text-gray-500 mb-5 flex-wrap">
@@ -108,6 +134,76 @@ export default function PositionDetailPage() {
           </>
         )}
       </div>
+
+      {editOpen && isAdmin && position && (
+        <PositionFormPanel
+          position={position}
+          onClose={() => setEditOpen(false)}
+          onUpdated={(updated) => { setPosition(updated); setEditOpen(false); }}
+          onDelete={() => navigate('/positions')}
+        />
+      )}
+    </div>
+  );
+}
+
+function PositionStatusDropdown({
+  current,
+  onChange,
+}: {
+  current: PositionDetail['status'];
+  onChange: (s: PositionDetail['status']) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const allStatuses: PositionDetail['status'][] = ['Abierta', 'En proceso', 'Cubierta'];
+
+  const dotColor: Record<string, string> = {
+    Abierta: 'bg-violet-500',
+    'En proceso': 'bg-amber-500',
+    Cubierta: 'bg-emerald-500',
+  };
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((prev) => !prev)}
+        title="Cambiar estado"
+        className="inline-flex items-center focus:outline-none rounded-full transition-all hover:ring-2 hover:ring-violet-400/40 hover:brightness-95"
+      >
+        <PositionStatusBadge status={current} />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full mt-1.5 bg-white rounded-xl border border-gray-100 shadow-lg z-20 overflow-hidden min-w-[140px]">
+          <p className="px-3 pt-2 pb-1 text-[10px] font-medium text-gray-400 uppercase tracking-wide">
+            Cambiar estado
+          </p>
+          {allStatuses.map((s) => (
+            <button
+              key={s}
+              onClick={() => { onChange(s); setOpen(false); }}
+              className={`flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors hover:bg-gray-50 ${
+                current === s ? 'font-semibold text-violet-700' : 'text-gray-700'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${dotColor[s]}`} />
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
