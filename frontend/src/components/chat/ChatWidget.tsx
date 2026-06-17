@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { streamAssistant, runAgent } from '../../services/search.service';
 import type { Talent } from '../../types';
@@ -18,7 +18,7 @@ interface Message {
 const WELCOME: Message = {
   id: 'welcome',
   role: 'assistant',
-  text: '¡Hola! Soy tu asistente de talento. Podés preguntarme cosas como "¿quién sabe React senior?" o "necesito un backend lead con Python".',
+  text: '¡Hola! Soy tu asistente de talento. En modo 💬 Conversacional te respondo sobre candidatos; en modo ⚡ Agente ejecuto acciones en la app (buscar, crear, correr un match, abrir un perfil).',
 };
 
 export default function ChatWidget() {
@@ -29,6 +29,7 @@ export default function ChatWidget() {
   const [agentMode, setAgentMode] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
 
   const trapRef = useFocusTrap(open);
   useEscapeKey(open, () => setOpen(false));
@@ -58,6 +59,39 @@ export default function ChatWidget() {
         setMessages(prev =>
           prev.map(m => (m.id === assistantId ? { ...m, text: result.answer, tools: result.toolsUsed } : m))
         );
+        // El agente decidió una acción sobre la app: la ejecutamos.
+        if (result.action) {
+          const { type, params } = result.action;
+          setTimeout(() => {
+            setOpen(false);
+            switch (type) {
+              case 'abrir_busqueda':
+                navigate(`/talent?ai=${encodeURIComponent(String(params.consulta ?? text))}`);
+                break;
+              case 'navegar': {
+                const rutas: Record<string, string> = {
+                  dashboard: '/', talento: '/talent', posiciones: '/positions', 'ai-journey': '/ai-journey',
+                };
+                navigate(rutas[String(params.seccion)] ?? '/');
+                break;
+              }
+              case 'crear_talento':
+                navigate('/talent?nuevo=1');
+                break;
+              case 'crear_posicion': {
+                const desc = String(params.descripcion ?? '').trim();
+                navigate(desc ? `/positions?nueva=1&desc=${encodeURIComponent(desc)}` : '/positions?nueva=1');
+                break;
+              }
+              case 'ejecutar_match':
+                navigate(`/positions/${params.positionId}/match`, { state: { autoSearch: true } });
+                break;
+              case 'abrir_perfil':
+                navigate(`/talent/${params.talentId}`);
+                break;
+            }
+          }, 1400);
+        }
       } catch {
         setMessages(prev =>
           prev.map(m => (m.id === assistantId ? { ...m, text: 'El agente no pudo procesar la consulta. Intentá de nuevo.' } : m))
@@ -141,6 +175,21 @@ export default function ChatWidget() {
             >
               ⚡ Agente
             </button>
+          </div>
+
+          {/* Mode hint */}
+          <div className="px-3 py-2 bg-gray-50 border-b border-gray-100 flex-shrink-0">
+            {agentMode ? (
+              <p className="text-[11px] text-gray-500 leading-snug">
+                <span className="font-medium text-violet-700">Pedile acciones:</span> "buscá devs .NET senior",
+                "creá una posición", "corré el match de Senior React Developer", "abrí el perfil de Juan Pérez", "andá a posiciones".
+              </p>
+            ) : (
+              <p className="text-[11px] text-gray-500 leading-snug">
+                <span className="font-medium text-blue-700">Preguntá por candidatos:</span> "¿quién sabe React senior?",
+                "necesito un backend lead con Python". Te responde y sugiere perfiles.
+              </p>
+            )}
           </div>
 
           {/* Messages area */}
@@ -248,7 +297,7 @@ export default function ChatWidget() {
               type="text"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="¿Quién sabe React senior?"
+              placeholder={agentMode ? 'Ej: "buscá devs .NET senior" o "andá a posiciones"' : '¿Quién sabe React senior?'}
               disabled={loading}
               className="flex-1 text-sm border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
             />

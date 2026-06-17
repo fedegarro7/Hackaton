@@ -111,6 +111,8 @@ DESCRIPTION: ${description}`,
 export interface AgentToolset {
   buscar_talentos: (args: { skill?: string; seniority?: string; estado?: string; origen?: string }) => unknown;
   estadisticas_pool: () => unknown;
+  resolver_posicion: (titulo: string) => { id: string; title: string } | null;
+  resolver_talento: (nombre: string) => { id: string; name: string } | null;
 }
 
 const AGENT_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
@@ -138,7 +140,92 @@ const AGENT_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
       parameters: { type: 'object', properties: {} },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'abrir_busqueda',
+      description: 'Abre la pantalla de Talento y ejecuta una búsqueda de candidatos en lenguaje natural. Usar cuando el usuario pide "buscar", "armar una búsqueda", "mostrame" o "encontrá" candidatos.',
+      parameters: {
+        type: 'object',
+        properties: {
+          consulta: { type: 'string', description: 'Consulta de búsqueda en lenguaje natural, ej: "dev .NET Core senior con SQL Server y Oracle disponible"' },
+        },
+        required: ['consulta'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'navegar',
+      description: 'Navega a una sección de la app. Usar cuando el usuario pide "ir a", "mostrame", "llevame a" una sección.',
+      parameters: {
+        type: 'object',
+        properties: {
+          seccion: { type: 'string', enum: ['dashboard', 'talento', 'posiciones', 'ai-journey'] },
+        },
+        required: ['seccion'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'crear_talento',
+      description: 'Abre el formulario para registrar un nuevo talento. Usar cuando el usuario pide "agregar/cargar/crear talento o candidato".',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'crear_posicion',
+      description: 'Abre el formulario de nueva posición y, si el usuario describió el rol, lo pre-completa (título, skills y descripción) analizándolo con IA. Usar cuando pide "crear/armar una posición o vacante".',
+      parameters: {
+        type: 'object',
+        properties: {
+          descripcion: {
+            type: 'string',
+            description: 'Descripción del rol en lenguaje natural si el usuario la dio, ej: "posición para un dev .NET Core senior con SQL Server y Oracle". Vacío si no especificó detalles.',
+          },
+        },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'ejecutar_match',
+      description: 'Abre el match de IA de una posición y ejecuta la búsqueda de candidatos. Usar cuando el usuario pide "hacer/correr el match" de una posición por su título.',
+      parameters: {
+        type: 'object',
+        properties: {
+          posicion: { type: 'string', description: 'Título (o parte) de la posición, ej: "Senior React Developer"' },
+        },
+        required: ['posicion'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'abrir_perfil',
+      description: 'Abre el perfil/detalle de un talento por su nombre. Usar cuando el usuario pide "abrí/mostrame el perfil de <nombre>".',
+      parameters: {
+        type: 'object',
+        properties: {
+          nombre: { type: 'string', description: 'Nombre (o parte) del talento, ej: "Juan Pérez"' },
+        },
+        required: ['nombre'],
+      },
+    },
+  },
 ];
+
+export interface AgentAction {
+  type: 'abrir_busqueda' | 'navegar' | 'crear_talento' | 'crear_posicion' | 'ejecutar_match' | 'abrir_perfil';
+  params: Record<string, unknown>;
+}
 
 /**
  * Agente conversacional que decide qué herramientas (read-only) ejecutar para
@@ -147,19 +234,21 @@ const AGENT_TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
 export async function runAssistantAgent(
   query: string,
   exec: AgentToolset
-): Promise<{ answer: string; toolsUsed: Array<{ name: string; args: unknown }> }> {
+): Promise<{ answer: string; toolsUsed: Array<{ name: string; args: unknown }>; action: AgentAction | null }> {
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: 'system',
       content:
-        'Eres un asistente de talento IT con acceso a herramientas para consultar el pool. ' +
-        'Usá las herramientas para responder con datos reales (no inventes talentos). ' +
-        'Respondé en español, claro y conciso, mencionando a las personas por su nombre cuando corresponda. Máximo 4 oraciones.',
+        'Eres un asistente de talento IT que puede CONSULTAR datos y ACTUAR sobre la app (navegar, abrir formularios, ejecutar búsquedas y matches). ' +
+        'Elegí la herramienta según la intención: abrir_busqueda (buscar/mostrar candidatos), navegar (ir a una sección), crear_talento, crear_posicion, ejecutar_match (correr el match de una posición), abrir_perfil (ver un talento). ' +
+        'Para preguntas de datos puntuales usá buscar_talentos o estadisticas_pool. No inventes talentos. ' +
+        'Tras actuar, confirmá brevemente lo que hiciste. Respondé en español, claro y conciso. Máximo 3 oraciones.',
     },
     { role: 'user', content: query },
   ];
 
   const toolsUsed: Array<{ name: string; args: unknown }> = [];
+  let action: AgentAction | null = null;
 
   for (let step = 0; step < 5; step++) {
     const response = await client.chat.completions.create({
@@ -176,20 +265,61 @@ export async function runAssistantAgent(
       for (const call of msg.tool_calls) {
         if (call.type !== 'function') continue;
         const args = JSON.parse(call.function.arguments || '{}');
-        const result =
-          call.function.name === 'buscar_talentos'
-            ? exec.buscar_talentos(args)
-            : exec.estadisticas_pool();
         toolsUsed.push({ name: call.function.name, args });
+
+        let result: unknown;
+        switch (call.function.name) {
+          case 'abrir_busqueda':
+            action = { type: 'abrir_busqueda', params: args };
+            result = { status: 'ok', mensaje: 'La búsqueda se abrirá en la pantalla de Talento.' };
+            break;
+          case 'navegar':
+            action = { type: 'navegar', params: args };
+            result = { status: 'ok', mensaje: `Navegando a ${args.seccion}.` };
+            break;
+          case 'crear_talento':
+            action = { type: 'crear_talento', params: {} };
+            result = { status: 'ok', mensaje: 'Abriendo el formulario de nuevo talento.' };
+            break;
+          case 'crear_posicion':
+            action = { type: 'crear_posicion', params: { descripcion: args.descripcion ?? '' } };
+            result = { status: 'ok', mensaje: 'Abriendo el formulario de nueva posición' + (args.descripcion ? ' y pre-completándolo con IA.' : '.') };
+            break;
+          case 'ejecutar_match': {
+            const pos = exec.resolver_posicion(String(args.posicion ?? ''));
+            if (pos) {
+              action = { type: 'ejecutar_match', params: { positionId: pos.id, title: pos.title } };
+              result = { encontrada: true, title: pos.title };
+            } else {
+              result = { encontrada: false, mensaje: 'No encontré esa posición.' };
+            }
+            break;
+          }
+          case 'abrir_perfil': {
+            const tal = exec.resolver_talento(String(args.nombre ?? ''));
+            if (tal) {
+              action = { type: 'abrir_perfil', params: { talentId: tal.id, name: tal.name } };
+              result = { encontrado: true, name: tal.name };
+            } else {
+              result = { encontrado: false, mensaje: 'No encontré ese talento.' };
+            }
+            break;
+          }
+          case 'buscar_talentos':
+            result = exec.buscar_talentos(args);
+            break;
+          default:
+            result = exec.estadisticas_pool();
+        }
         messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
       }
       continue;
     }
 
-    return { answer: msg.content ?? '', toolsUsed };
+    return { answer: msg.content ?? '', toolsUsed, action };
   }
 
-  return { answer: 'No pude completar la consulta con las herramientas disponibles.', toolsUsed };
+  return { answer: 'No pude completar la consulta con las herramientas disponibles.', toolsUsed, action };
 }
 
 export async function streamAssistantResponse(query: string, talents: Talent[]) {

@@ -3,7 +3,7 @@
 // US09: Actualizar o cerrar una posición
 // US13: Interpretación de posición en lenguaje natural (IA)
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Building2, X, Sparkles, Loader2, ChevronDown, ChevronUp, ShieldCheck, Check, User } from 'lucide-react';
 import { type Position, type PositionStatus } from '../data/talentDesignData';
 import { PositionStatusBadge } from '../components/talent/DesignUI';
@@ -30,6 +30,18 @@ export default function PositionsPage() {
   const [filterManagerId, setFilterManagerId] = useState<string | undefined>(undefined);
   const [refreshTick, setRefreshTick] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [initialDesc, setInitialDesc] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Acción del agente: ?nueva=1 abre el form; ?desc=<texto> lo pre-completa con IA.
+  useEffect(() => {
+    if (searchParams.get('nueva') && canCreate) {
+      setInitialDesc(searchParams.get('desc') ?? '');
+      setPanelOpen(true);
+    }
+    if (searchParams.get('nueva')) setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Manager autocomplete
   const [managers, setManagers] = useState<AppUser[]>([]);
@@ -208,15 +220,16 @@ export default function PositionsPage() {
 
       {panelOpen && canCreate && (
         <PositionFormPanel
-          onClose={() => setPanelOpen(false)}
-          onSuccess={() => { setRefreshTick(t => t + 1); setPanelOpen(false); }}
+          initialAiText={initialDesc}
+          onClose={() => { setPanelOpen(false); setInitialDesc(''); }}
+          onSuccess={() => { setRefreshTick(t => t + 1); setPanelOpen(false); setInitialDesc(''); }}
         />
       )}
     </div>
   );
 }
 
-function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+function PositionFormPanel({ onClose, onSuccess, initialAiText }: { onClose: () => void; onSuccess: () => void; initialAiText?: string }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [skillInput, setSkillInput] = useState('');
@@ -226,7 +239,7 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
 
   // AI assist state
   const [aiOpen, setAiOpen] = useState(true);
-  const [aiText, setAiText] = useState('');
+  const [aiText, setAiText] = useState(initialAiText ?? '');
   const [analyzing, setAnalyzing] = useState(false);
   const [aiApplied, setAiApplied] = useState(false);
 
@@ -250,11 +263,11 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
     if (bias?.rewrite) { setDescription(bias.rewrite); setBias(null); }
   };
 
-  const handleAnalyze = async () => {
-    if (!aiText.trim()) return;
+  const handleAnalyze = async (text = aiText) => {
+    if (!text.trim()) return;
     setAnalyzing(true);
     try {
-      const result = await analyzePositionDescription(aiText);
+      const result = await analyzePositionDescription(text);
       if (result.title) setTitle(result.title);
       if (result.summary) setDescription(result.summary);
       if (result.skills.length) setSkills(result.skills);
@@ -266,6 +279,12 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
       setAnalyzing(false);
     }
   };
+
+  // Si el agente abrió el form con una descripción, analizarla automáticamente.
+  useEffect(() => {
+    if (initialAiText && initialAiText.trim()) handleAnalyze(initialAiText);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const addSkill = () => {
     const s = skillInput.trim();
@@ -328,7 +347,7 @@ function PositionFormPanel({ onClose, onSuccess }: { onClose: () => void; onSucc
                   className="w-full px-3 py-2.5 rounded-xl border border-violet-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition resize-none"
                 />
                 <button
-                  onClick={handleAnalyze}
+                  onClick={() => handleAnalyze()}
                   disabled={analyzing || !aiText.trim()}
                   className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-60 transition"
                   style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}

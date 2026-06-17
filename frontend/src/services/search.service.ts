@@ -56,15 +56,21 @@ function toFront(t: BackendTalent): TalentProfile {
   };
 }
 
+export interface AgentAction {
+  type: 'abrir_busqueda' | 'navegar' | 'crear_talento' | 'crear_posicion' | 'ejecutar_match' | 'abrir_perfil';
+  params: Record<string, unknown>;
+}
+
 export interface AgentResult {
   answer: string;
   toolsUsed: Array<{ name: string; args: Record<string, unknown> }>;
+  action: AgentAction | null;
 }
 
-/** Asistente agéntico: grok-4.3 decide qué herramientas ejecutar y responde. */
+/** Asistente agéntico: grok-4.3 decide qué herramientas ejecutar / qué acción tomar. */
 export async function runAgent(query: string): Promise<AgentResult> {
   const { data } = await api.post<AgentResult>('/api/search/agent', { query });
-  return { answer: data.answer ?? '', toolsUsed: data.toolsUsed ?? [] };
+  return { answer: data.answer ?? '', toolsUsed: data.toolsUsed ?? [], action: data.action ?? null };
 }
 
 export async function conversationalSearch(
