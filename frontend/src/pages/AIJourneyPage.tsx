@@ -1,5 +1,6 @@
 // US216: Evidencia del uso de IA durante el SDLC para el jurado del hackathon
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Play } from 'lucide-react';
+import { useDemo } from '../components/demo/DemoContext';
 import EvidenceSection, { type EvidenceSectionProps } from '../components/shared/EvidenceSection';
 
 // Capturas de evidencia del uso de IA en el SDLC
@@ -118,19 +119,35 @@ const sections: EvidenceSectionProps[] = [
 const timeline = ['Análisis (Ask)', 'Planificación (Plan)', 'Desarrollo (Agent)', 'Diseño (Figma)', 'Testing (Playwright)', 'IA Embebida'];
 
 export default function AIJourneyPage() {
+  const { demoActive, startDemo } = useDemo();
+  const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="p-6 sm:p-8 max-w-4xl mx-auto">
-        <div className="flex items-center gap-3 mb-2">
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
-          >
-            <Sparkles size={18} className="text-white" />
+        <div className="flex items-start justify-between gap-4 mb-2">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+            >
+              <Sparkles size={18} className="text-white" />
+            </div>
+            <h2 className="text-2xl font-semibold text-gray-900" data-testid="ai-journey-title">
+              AI Journey
+            </h2>
           </div>
-          <h2 className="text-2xl font-semibold text-gray-900" data-testid="ai-journey-title">
-            AI Journey
-          </h2>
+
+          {ttsSupported && !demoActive && (
+            <button
+              onClick={startDemo}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all shadow-md hover:shadow-lg hover:opacity-90 active:scale-95 flex-shrink-0"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+            >
+              <Play size={14} className="fill-white" />
+              Iniciar Demo
+            </button>
+          )}
         </div>
         <p className="text-gray-500 mb-8 text-sm">
           Evidencia del uso de IA en cada etapa del SDLC — Equipo WorGenAIs · Hackathon GenAI 2026
