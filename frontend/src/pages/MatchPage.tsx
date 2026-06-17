@@ -1,16 +1,15 @@
-// US10: Ejecutar match de IA para una posición
-// US11: Ver score, justificación, skills faltantes y riesgos por candidato
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
-  ArrowLeft, Sparkles, Loader2, Building2, AlertTriangle,
+  ArrowLeft, Sparkles, Loader2, Building2, GraduationCap, AlertTriangle, CheckCircle2,
 } from 'lucide-react';
 import { type CandidateMatch, type Position } from '../data/talentDesignData';
 import {
   Avatar, StatusBadge, OriginBadge, SkillChip, PositionStatusBadge,
 } from '../components/talent/DesignUI';
 import { fetchPositions } from '../services/position.service';
-import { runMatch } from '../services/match.service';
+import { runMatch, selectCandidate } from '../services/match.service';
+import ConfirmAssignModal from '../components/shared/ConfirmAssignModal';
 
 export default function MatchPage() {
   const { id } = useParams();
@@ -23,6 +22,9 @@ export default function MatchPage() {
   const [matches, setMatches] = useState<CandidateMatch[]>([]);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState('');
+  const [selectedMatch, setSelectedMatch] = useState<CandidateMatch | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [conflictError, setConflictError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchPositions()
@@ -47,14 +49,31 @@ export default function MatchPage() {
     }
   }, [id]);
 
-  // Auto-start the search when arriving from the detail page (avoids a second click).
   useEffect(() => {
     if ((location.state as { autoSearch?: boolean } | null)?.autoSearch) {
       handleSearch();
-      // Clear the flag so a manual refresh doesn't retrigger the search.
       navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location.state, location.pathname, handleSearch, navigate]);
+
+  const handleConfirmSelection = async () => {
+    if (!selectedMatch || !id) return;
+    setConflictError(null);
+    try {
+      const result = await selectCandidate(id, selectedMatch.talent.id);
+      setSelectedMatch(null);
+      setToast(`${result.talentName} fue asignado a "${result.positionTitle}"`);
+      setTimeout(() => setToast(null), 4000);
+      const positions = await fetchPositions();
+      const updated = positions.find(p => p.id === id) ?? null;
+      setPosition(updated);
+      setMatches(prev => prev.filter(m => m.talent.id !== selectedMatch.talent.id));
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
+        ?? 'Error al confirmar la selección';
+      setConflictError(msg);
+    }
+  };
 
   if (loadingPosition) {
     return (
@@ -78,7 +97,6 @@ export default function MatchPage() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="p-6 sm:p-8 max-w-3xl mx-auto">
-        {/* Back */}
         <button
           onClick={() => navigate('/positions')}
           className="flex items-center gap-2 text-sm text-gray-500 hover:text-violet-600 transition mb-6"
@@ -89,8 +107,20 @@ export default function MatchPage() {
 
         <h1 className="sr-only" data-testid="match-page-title">AI Matching</h1>
 
-        {/* Position header card */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm mb-6">
+        <div className={`bg-white rounded-2xl p-6 border shadow-sm mb-6 ${
+          position.status === 'Cubierta' ? 'border-emerald-200' : 'border-gray-100'
+        }`}>
+          {position.status === 'Cubierta' && (
+            <div className="flex items-center gap-3 p-3 mb-5 rounded-xl bg-emerald-50 border border-emerald-200">
+              <CheckCircle2 size={18} className="text-emerald-600 flex-shrink-0" />
+              <div>
+                <p className="text-sm font-semibold text-emerald-800">Posición cubierta</p>
+                <p className="text-xs text-emerald-600 mt-0.5">
+                  Esta posición ya tiene un candidato asignado. Los resultados son de solo lectura.
+                </p>
+              </div>
+            </div>
+          )}
           <div className="flex items-start justify-between flex-wrap gap-4 mb-4">
             <div>
               <div className="flex items-center gap-3 flex-wrap mb-2">
@@ -123,7 +153,6 @@ export default function MatchPage() {
           </div>
         </div>
 
-        {/* AI Search button */}
         <div className="mb-7">
           <button
             onClick={handleSearch}
@@ -153,7 +182,6 @@ export default function MatchPage() {
           )}
         </div>
 
-        {/* Match results */}
         {searched && matches.length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -164,7 +192,13 @@ export default function MatchPage() {
             </div>
             <div className="space-y-4">
               {matches.map((match, i) => (
-                <CandidateMatchCard key={match.talent.id} match={match} rank={i + 1} />
+                <CandidateMatchCard
+                  key={match.talent.id}
+                  match={match}
+                  rank={i + 1}
+                  isCovered={position?.status === 'Cubierta'}
+                  onSelect={() => setSelectedMatch(match)}
+                />
               ))}
             </div>
           </div>
@@ -190,19 +224,41 @@ export default function MatchPage() {
             </p>
           </div>
         )}
+
+        {selectedMatch && position && (
+          <ConfirmAssignModal
+            isOpen={!!selectedMatch}
+            talentName={selectedMatch.talent.name}
+            positionTitle={position.title}
+            score={selectedMatch.score}
+            onConfirm={handleConfirmSelection}
+            onCancel={() => { setSelectedMatch(null); setConflictError(null); }}
+          />
+        )}
+
+        {conflictError && !selectedMatch && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-red-500 text-white text-sm px-5 py-3 rounded-xl shadow-lg">
+            {conflictError}
+          </div>
+        )}
+
+        {toast && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-green-600 text-white text-sm font-medium px-5 py-3 rounded-xl shadow-lg">
+            ✓ {toast}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function CandidateMatchCard({ match, rank }: { match: CandidateMatch; rank: number }) {
+function CandidateMatchCard({ match, rank, isCovered, onSelect }: { match: CandidateMatch; rank: number; isCovered?: boolean; onSelect: () => void }) {
   const scoreColor = match.score >= 80 ? '#16a34a' : match.score >= 55 ? '#d97706' : '#dc2626';
   const scoreBg = match.score >= 80 ? '#f0fdf4' : match.score >= 55 ? '#fffbeb' : '#fef2f2';
   const scoreBar = match.score >= 80 ? '#22c55e' : match.score >= 55 ? '#f59e0b' : '#ef4444';
 
   return (
     <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all">
-      {/* Header */}
       <div className="flex items-start justify-between mb-5">
         <div className="flex items-center gap-3">
           <div className="relative">
@@ -226,7 +282,6 @@ function CandidateMatchCard({ match, rank }: { match: CandidateMatch; rank: numb
           </div>
         </div>
 
-        {/* Score */}
         <div className="text-right px-4 py-2 rounded-xl" style={{ backgroundColor: scoreBg }}>
           <p className="text-2xl font-bold leading-none" style={{ color: scoreColor }}>
             {match.score}
@@ -237,7 +292,6 @@ function CandidateMatchCard({ match, rank }: { match: CandidateMatch; rank: numb
         </div>
       </div>
 
-      {/* Score bar */}
       <div className="mb-5">
         <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
           <div
@@ -247,7 +301,6 @@ function CandidateMatchCard({ match, rank }: { match: CandidateMatch; rank: numb
         </div>
       </div>
 
-      {/* Skills coverage */}
       <div className="mb-4">
         <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">
           Cobertura de skills
@@ -265,7 +318,6 @@ function CandidateMatchCard({ match, rank }: { match: CandidateMatch; rank: numb
         </div>
       </div>
 
-      {/* AI justification */}
       <div className="mb-4 p-4 rounded-xl bg-slate-50 border border-slate-100">
         <div className="flex items-center gap-2 mb-2">
           <Sparkles size={13} className="text-violet-500" />
@@ -274,9 +326,8 @@ function CandidateMatchCard({ match, rank }: { match: CandidateMatch; rank: numb
         <p className="text-sm text-gray-600 leading-relaxed">{match.justification}</p>
       </div>
 
-      {/* Risks */}
       {match.risks.length > 0 && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-100">
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-100 mb-4">
           <div className="flex items-center gap-2 mb-2">
             <AlertTriangle size={13} className="text-amber-500" />
             <p className="text-xs font-medium text-amber-700">Riesgos a considerar</p>
@@ -290,6 +341,21 @@ function CandidateMatchCard({ match, rank }: { match: CandidateMatch; rank: numb
             ))}
           </ul>
         </div>
+      )}
+
+      {isCovered ? (
+        <div className="mt-2 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-gray-400 bg-gray-50 border border-gray-200 cursor-not-allowed">
+          <CheckCircle2 size={15} className="text-emerald-500" />
+          Posición ya cubierta
+        </div>
+      ) : (
+        <button
+          onClick={onSelect}
+          className="w-full mt-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white transition-all hover:opacity-90"
+          style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+        >
+          Seleccionar candidato
+        </button>
       )}
     </div>
   );
