@@ -232,7 +232,8 @@
       .replace(/\bprompt files?\b/gi, 'prompt fails')
       .replace(/\bchat mode\b/gi, 'chat mod')
       .replace(/\bruntime\b/gi, 'rántaim')
-      .replace(/\bmyTalent\b/gi, 'mai tálent');
+      .replace(/\bmyTalent\b/gi, 'mai tálent')
+      .replace(/\bagent\b/gi, 'eidchent');
   }
 
   function speak(label, text) {
