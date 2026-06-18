@@ -169,8 +169,10 @@ export default function AIJourneyPage() {
         </ol>
 
         <div className="space-y-5">
-          {sections.map((section) => (
-            <EvidenceSection key={section.title} {...section} />
+          {sections.map((section, i) => (
+            <div key={section.title} id={`journey-section-${i}`}>
+              <EvidenceSection {...section} />
+            </div>
           ))}
         </div>
       </div>

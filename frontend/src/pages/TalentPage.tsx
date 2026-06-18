@@ -139,6 +139,7 @@ export default function TalentPage() {
           {canMutateTalent && (
             <button
               onClick={openCreate}
+              data-demo-action="add-talent"
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition-all"
               style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
             >
