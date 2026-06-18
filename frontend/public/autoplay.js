@@ -99,7 +99,7 @@
       id: 's10',
       label: 'Cierre',
       // ~52 palabras → ~24 seg  ← cierre con todos los puntos mencionados
-      text: 'En resumen: modo Ask, Plan y Agent según la etapa. MCP de Azure DevOps, de Figma y de Playwright. Instructions que le dieron a la IA el contexto real del proyecto. Y un producto con inteligencia artificial embebida en runtime. El equipo WorGenAIs usó la IA en cada etapa del ciclo de vida. Muchas gracias.',
+      text: 'En resumen: modo Ask, Plan y Agent según la etapa. MCP de Azure DevOps, de Figma y de Playwright. Instructions que le dieron a la IA el contexto real del proyecto. Y un producto con inteligencia artificial embebida en runtime. El equipo WorGenAIs usó la IA en cada etapa del ciclo de vida, y claramente no necesitamos hablar para demostrarlo, nuestro producto habla por nosotros. Muchas gracias.',
       pauseMs: 4000,
     },
   ];
