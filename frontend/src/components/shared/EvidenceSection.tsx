@@ -29,12 +29,23 @@ export interface EvidenceSectionProps {
   color?: 'blue' | 'green' | 'yellow' | 'violet' | 'rose';
 }
 
-const colorMap: Record<NonNullable<EvidenceSectionProps['color']>, string> = {
-  blue: 'border-blue-400 bg-blue-50/60',
-  green: 'border-emerald-400 bg-emerald-50/60',
-  yellow: 'border-amber-400 bg-amber-50/60',
-  violet: 'border-violet-400 bg-violet-50/60',
-  rose: 'border-rose-400 bg-rose-50/60',
+// Tint de fondo por color (clases estáticas para que Tailwind las incluya).
+const bgMap: Record<NonNullable<EvidenceSectionProps['color']>, string> = {
+  blue: 'bg-blue-50/60',
+  green: 'bg-emerald-50/60',
+  yellow: 'bg-amber-50/60',
+  violet: 'bg-violet-50/60',
+  rose: 'bg-rose-50/60',
+};
+
+// Color del borde izquierdo aplicado inline para evitar conflictos de clases
+// de Tailwind (border-gray vs border-color) que dejaban algunas secciones sin color.
+const borderColorMap: Record<NonNullable<EvidenceSectionProps['color']>, string> = {
+  blue: '#60a5fa',
+  green: '#34d399',
+  yellow: '#fbbf24',
+  violet: '#a78bfa',
+  rose: '#fb7185',
 };
 
 /**
@@ -75,7 +86,8 @@ export default function EvidenceSection({
 
   return (
     <section
-      className={`border-l-4 rounded-2xl p-6 bg-white border border-gray-100 shadow-sm transition-shadow hover:shadow-md ${colorMap[color]}`}
+      className={`border-l-4 rounded-2xl p-6 bg-white border border-gray-100 shadow-sm transition-shadow hover:shadow-md ${bgMap[color]}`}
+      style={{ borderLeftColor: borderColorMap[color] }}
       aria-label={title}
     >
       <h3 className="text-lg font-semibold text-gray-900">{title}</h3>

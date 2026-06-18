@@ -113,7 +113,7 @@ export default function DashboardPage() {
         </div>
 
         {/* AI Pool Insights */}
-        <div className="mt-8 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50 p-6">
+        <div data-testid="pool-insights" className="mt-8 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50 p-6">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}>
