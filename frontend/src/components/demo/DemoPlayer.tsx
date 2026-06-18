@@ -1,7 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import { X, Mic, Pause, Play, ChevronLeft, ChevronRight, UserCheck } from 'lucide-react';
-import { fetchPositions } from '../../services/position.service';
 import { fetchTalents } from '../../services/talent.service';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -133,98 +132,17 @@ const POSITION_DESC =
   'Necesito un senior backend developer con experiencia en Node.js, TypeScript y AWS para liderar el equipo de plataforma. Experiencia en arquitecturas de microservicios, CI/CD con GitHub Actions y manejo de bases de datos SQL y NoSQL. Es un rol de liderazgo técnico.';
 
 const DEMO_STEPS: DemoStep[] = [
-  // ══════════════════ AI JOURNEY ══════════════════
+  // ══════════════════ APP INTRO ══════════════════
   {
-    id: 'intro',
-    label: 'Bienvenida',
-    route: '/ai-journey',
+    id: 'app-intro',
+    label: 'Talent Match',
+    route: '/',
     narration:
-      'Hola a todos! Yo soy Mach Mai Talent: una plataforma de gestión de talento potenciada por inteligencia artificial, construida durante el jacatón GenAI 2026. Los miembros humanos del equipo Wor Gen Ei Ais son un poco tímidos, así que soy yo quien los va a presentar hoy. Les voy a mostrar cómo usamos IA en todo el ciclo de desarrollo, y después les mostramos la app en acción.',
+      'Bien, acá está la app. Mach Mai Talent: gestión de talento con IA embebida en cada feature. Vamos a recorrerla.',
     preAction: async (ctx) => {
-      await abortableDelay(500, ctx.signal);
-      document.getElementById('journey-section-0')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      await abortableDelay(1000, ctx.signal);
+      window.scrollTo({ top: 0 });
     },
-    pauseAfter: 600,
-  },
-  {
-    id: 'copilot-ask',
-    label: 'Copilot Ask',
-    route: '/ai-journey',
-    narration:
-      'Arrancamos con Copailot en modo Ask. Lo usamos para entender el código base, revisar la arquitectura y resolver dudas técnicas sin modificar nada. Es como tener un colega disponible las veinticuatro horas para hacer preguntas.',
-    preAction: async (ctx) => {
-      document.getElementById('journey-section-0')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      await abortableDelay(600, ctx.signal);
-    },
-    pauseAfter: 500,
-  },
-  {
-    id: 'copilot-plan',
-    label: 'Copilot Plan',
-    route: '/ai-journey',
-    narration:
-      'Con modo Plan, definimos los pasos antes de ponernos a codear. Cada feature la planificamos con Copailot: qué hacer, cómo encararlo y cómo evitar rompernos la cabeza con conflictos de merge.',
-    preAction: async (ctx) => {
-      document.getElementById('journey-section-1')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      await abortableDelay(600, ctx.signal);
-    },
-    pauseAfter: 500,
-  },
-  {
-    id: 'copilot-agent',
-    label: 'Copilot Agent',
-    route: '/ai-journey',
-    narration:
-      'Y acá lo más copado: modo Agent. Copailot crea archivos, edita código, ejecuta comandos y resuelve conflictos de forma autónoma bajo nuestra supervisión. Prácticamente el developer más productivo del equipo, y sin horas extra.',
-    preAction: async (ctx) => {
-      document.getElementById('journey-section-2')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      await abortableDelay(600, ctx.signal);
-    },
-    pauseAfter: 500,
-  },
-  {
-    id: 'design-devops',
-    label: 'Figma + DevOps',
-    route: '/ai-journey',
-    narration:
-      'Para el diseño, Figma con su MCP integrado en Copailot. El agente lee el diseño y porta los componentes a React directamente. El backlog lo generamos con el MCP de Ayur DevOps: hiuser estoris con criterios de aceptación, todo desde el editor sin salir del IDE.',
-    preAction: async (ctx) => {
-      document.getElementById('journey-section-3')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      await abortableDelay(600, ctx.signal);
-    },
-    pauseAfter: 500,
-  },
-  {
-    id: 'testing',
-    label: 'Testing Playwright',
-    route: '/ai-journey',
-    narration:
-      'Los tests end-to-end los generamos y ejecutamos con el MCP de PleiRait. Cubren todos los flujos principales de la aplicación, incluyendo las features de IA con timeouts generosos para que grok-4.3 tenga tiempo de responder.',
-    preAction: async (ctx) => {
-      document.getElementById('journey-section-6')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      await abortableDelay(600, ctx.signal);
-    },
-    pauseAfter: 500,
-  },
-  {
-    id: 'embedded-ai',
-    label: 'IA Embebida',
-    route: '/ai-journey',
-    narration:
-      'Y el broche de oro: la IA embebida en el producto. Usamos Ayur AI Foundry con el modelo grok-4.3 para ocho features inteligentes en runtime: matching de candidatos, ingesta de CVs, análisis de posiciones, búsqueda conversacional, detector de sesgo, guía de entrevista, insights estratégicos, y un asistente con streaming de tokens.',
-    preAction: async (ctx) => {
-      document.getElementById('journey-section-7')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      await abortableDelay(600, ctx.signal);
-    },
-    pauseAfter: 1000,
-  },
-  // ══════════════════ TRANSICIÓN ══════════════════
-  {
-    id: 'transition',
-    label: 'A la app!',
-    route: '/ai-journey',
-    narration:
-      'Pero bueno, yo sé que eso es muy técnico. Ustedes vinieron a ver la app en acción, no a escuchar hablar de herramientas de desarrollo. ¡Vamos a lo que importa!',
     pauseAfter: 600,
   },
   // ══════════════════ APP DEMO ══════════════════
@@ -233,7 +151,7 @@ const DEMO_STEPS: DemoStep[] = [
     label: 'Dashboard',
     route: '/',
     narration:
-      'Este es el Dashbor: un resumen rápido de cuántos talentos disponibles hay y cuántas posiciones están abiertas. Ven ese botón de "Generar insights"? Lo vamos a clickear ahora para que la IA analice el pool completo y nos dé recomendaciones estratégicas en tiempo real.',
+      'Este es el Dashbor: un resumen rápido de cuántos talentos disponibles hay y cuántas posiciones están abiertas. Acabo de clickear el botón de "Generar insights". E inicio un proceso para que la IA analice el pool completo y nos dé recomendaciones estratégicas en tiempo real.',
     preAction: async (ctx) => {
       await abortableDelay(1800, ctx.signal);
       const btn = document.querySelector<HTMLButtonElement>('[data-demo-action="generate-insights"]');
@@ -262,7 +180,7 @@ const DEMO_STEPS: DemoStep[] = [
     label: 'Pool de Talento',
     route: '/talent',
     narration:
-      'Este es el pool de talento. Tenemos perfiles internos y externos con filtros por skills, seniority, origen y disponibilidad. Pero lo más poderoso está justo abajo: la búsqueda en lenguaje natural.',
+      'Este es el pool de talento. Tenemos perfiles internos y externos con filtros por skills, señoriti, origen y disponibilidad. Pero lo más poderoso está justo abajo: la búsqueda en lenguaje natural.',
     preAction: async (ctx) => {
       // Ensure we always start this page from the top regardless of prior scroll position
       window.scrollTo({ top: 0 });
@@ -321,13 +239,13 @@ const DEMO_STEPS: DemoStep[] = [
         await abortableDelay(600, ctx.signal);
       }
       if (ctx.signal.aborted) return;
-      // Thank the user naturally before handing off to the AI
-      await speakText('¡Geniál, gracias! Ahora le dejo el trabajo a grok-4.3…', ctx.signal);
-      if (ctx.signal.aborted) return;
-      // Click "Extraer con IA"
+      // Click "Extraer con IA" immediately so processing starts right away
       const extractBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
         .find(b => b.textContent?.includes('Extraer con IA'));
       extractBtn?.click();
+      // Thank the user while the AI processes in the background
+      await speakText('¡Geniál, gracias! Ahora le dejo el trabajo a grok-4.3…', ctx.signal);
+      if (ctx.signal.aborted) return;
       // Wait for AI to fill the name field
       const start = Date.now();
       while (Date.now() - start < 60000 && !ctx.signal.aborted) {
@@ -343,7 +261,7 @@ const DEMO_STEPS: DemoStep[] = [
     id: 'cv-thanks',
     label: 'Perfil completado',
     narration:
-      '¡Y listo! La IA leyó el CV y completó automáticamente el nombre, el rol, el seniority y las skills. Sin tipear ni un solo campo. Así de simple. Cerremos el formulario y seguimos.',
+      '¡Y listo! La IA leyó el CV y completó automáticamente el nombre, el rol, el señoriti y las skills. Sin tipear ni un solo campo. Así de simple. Cerremos el formulario y seguimos.',
     postAction: async (ctx) => {
       await abortableDelay(2000, ctx.signal);
       const btns = Array.from(document.querySelectorAll<HTMLButtonElement>('button'));
@@ -404,7 +322,7 @@ const DEMO_STEPS: DemoStep[] = [
     id: 'bias-check',
     label: 'Detector de sesgo',
     narration:
-      'Y esto es Responsible AI en acción. Hay un detector de sesgo que analiza la descripción para identificar lenguaje que pueda generar baias en el proceso de reclutamiento, y sugiere reescrituras más inclusivas. Vamos a correrlo.',
+      'Y esto es Responsible AI en acción. Hay un detector de sesgo que analiza la descripción para identificar lenguaje que pueda generar baias en el proceso de reclutamiento, y sugiere reescrituras más inclusivas.',
     preAction: async (ctx) => {
       // Wait for the position description to be filled by the prior AI analysis
       const start = Date.now();
@@ -428,34 +346,45 @@ const DEMO_STEPS: DemoStep[] = [
     pauseAfter: 600,
   },
   {
-    id: 'match',
-    label: 'AI Match',
+    id: 'chat-match',
+    label: 'AI Match vía Chat',
     narration:
-      'Y ahora la feature estrella: el AI Match. La IA rankea todos los candidatos del pool contra los requisitos de la posición, con un score de compatibilidad, las skills cubiertas, las que faltan, y una justificación detallada del modelo. Lo vemos en vivo.',
+      'Y ahora la feature estrella: el AI Match. Lo vamos a hacer a través del asistente inteligente en modo Agente. Le pedimos que corra el match para la posición de Mobile Developer React Native, y el agente interpreta la solicitud, llama a las herramientas necesarias y navega hacia los resultados.',
     preAction: async (ctx) => {
-      try {
-        const positions = await fetchPositions();
-        if (ctx.signal.aborted) return;
-        const first = positions.find(p => p.status === 'Abierta');
-        if (first) {
-          ctx.navigate(`/positions/${first.id}/match`, { state: { autoSearch: true } });
-        }
-      } catch {
-        // fail silently — demo is resilient
-      }
+      await abortableDelay(800, ctx.signal);
+      // 1. Open the chat widget
+      const chatBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Abrir asistente de talento"]');
+      chatBtn?.click();
+      await abortableDelay(700, ctx.signal);
+      if (ctx.signal.aborted) return;
+      // 2. Switch to agent mode
+      const agentBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+        .find(b => b.textContent?.includes('Agente'));
+      agentBtn?.click();
+      await abortableDelay(400, ctx.signal);
+      if (ctx.signal.aborted) return;
+      // 3. Fill the chat input
+      const chatInput = document.getElementById('chat-input') as HTMLInputElement | null;
+      if (!chatInput) return;
+      fillReactInput(chatInput, 'Me podes ayudar haciendo match ia para la posicion Mobile Developer React Native?');
+      await abortableDelay(500, ctx.signal);
+      if (ctx.signal.aborted) return;
+      // 4. Click the send button
+      const sendBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Enviar mensaje"]');
+      sendBtn?.click();
     },
     postAction: async (ctx) => {
-      // Wait for match results (or empty-state) before narrating about them
+      // Wait for the agent to navigate and match results to appear
       await waitForBodyText(['Candidatos recomendados', 'No hay candidatos disponibles'], ctx.signal, 90000);
       await abortableDelay(1000, ctx.signal);
     },
     pauseAfter: 500,
   },
   {
-    id: 'match-results',
+    id: 'chat-match-results',
     label: 'Resultados Match',
     narration:
-      'Mirá los resultados: cada candidato tiene su score de compatibilidad, las skills que cubren, las que les faltan, y la justificación del modelo. El PM puede seleccionar al mejor candidato con un click, y la posición queda cubierta automáticamente.',
+      'Mirá cómo el agente interpretó la solicitud, ejecutó el match y navegó hasta los resultados. Cada candidato tiene su score de compatibilidad, las skills cubiertas, las faltantes y la justificación del modelo. El PM puede seleccionar al mejor candidato con un click, y la posición queda cubierta automáticamente.',
     preAction: async (ctx) => {
       // Scroll down a bit to reveal more candidate cards
       await abortableDelay(500, ctx.signal);
@@ -480,14 +409,22 @@ const DEMO_STEPS: DemoStep[] = [
         // fail silently
       }
     },
-    pauseAfter: 4000,
+    postAction: async (ctx) => {
+      // Wait for the interview guide to finish generating before commenting
+      await waitForBodyText(['Preguntas clave', 'Error al generar'], ctx.signal, 90000);
+      await abortableDelay(800, ctx.signal);
+      if (ctx.signal.aborted) return;
+      await speakText('Mirá qué completo: preguntas técnicas y de comportamiento, cada una con su justificación. Listo para usar en la entrevista.', ctx.signal);
+      await abortableDelay(1500, ctx.signal);
+    },
+    pauseAfter: 400,
   },
   {
     id: 'end',
     label: '¡Gracias!',
     route: '/ai-journey',
     narration:
-      'Y eso es todo.  Mach Mai Talent: gestión de talento potenciada por IA en cada etapa del ciclo, desde la planificación con Copailot hasta el producto final en producción. Somos el equipo Wor Gen Ei Ais. ¡Muchas gracias a todos!',
+      'Y eso es todo. Mach Mai Talent: gestión de talento potenciada por IA en cada paso del reclutamiento. Matching inteligente, búsqueda en lenguaje natural, ingesta automática de CVs, detector de sesgos, guías de entrevista personalizadas, y un asistente agente que ejecuta acciones en la app. Todo construido por el equipo Wor Gen Ei Ais en el jacatón GenAI 2026. ¡Muchas gracias!',
     preAction: async (ctx) => {
       await abortableDelay(600, ctx.signal);
       window.scrollTo({ top: 0, behavior: 'smooth' });
