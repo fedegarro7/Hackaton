@@ -203,7 +203,7 @@
       .replace(/\bMCP\b/g, 'em si pi')
       .replace(/\bPR\b/g, 'pi ar')
       .replace(/\bUI\b/g, 'iu ai')
-      .replace(/\bCVs?\b/g, 'si vis')
+      .replace(/\bCVs?\b/g, 'ce ves')
       // Palabras compuestas / marcas
       .replace(/\bGenAI\b/gi, 'Yén ei ai')
       .replace(/\bWorGenAIs?\b/gi, 'Wor Yén ei ais')
@@ -231,7 +231,8 @@
       .replace(/\bfeatures\b/gi, 'fíchurs')
       .replace(/\bprompt files?\b/gi, 'prompt fails')
       .replace(/\bchat mode\b/gi, 'chat mod')
-      .replace(/\bruntime\b/gi, 'rántaim');
+      .replace(/\bruntime\b/gi, 'rántaim')
+      .replace(/\bmyTalent\b/gi, 'mai tálent');
   }
 
   function speak(label, text) {
