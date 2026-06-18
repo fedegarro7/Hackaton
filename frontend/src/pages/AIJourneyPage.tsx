@@ -243,16 +243,27 @@ export default function AIJourneyPage() {
             </h2>
           </div>
 
-          {ttsSupported && !demoActive && (
+          <div className="flex items-center gap-2 flex-shrink-0">
             <button
-              onClick={startDemo}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all shadow-md hover:shadow-lg hover:opacity-90 active:scale-95 flex-shrink-0"
+              data-testid="iniciar-presentacion-btn"
+              onClick={() => window.open('/presentation.html?autoplay=1', '_blank')}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all shadow-md hover:shadow-lg hover:opacity-90 active:scale-95"
               style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
             >
               <Play size={14} className="fill-white" />
-              Iniciar Demo
+              Iniciar presentación
             </button>
-          )}
+            {ttsSupported && !demoActive && (
+              <button
+                onClick={startDemo}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all shadow-md hover:shadow-lg hover:opacity-90 active:scale-95"
+                style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+              >
+                <Play size={14} className="fill-white" />
+                Iniciar demo
+              </button>
+            )}
+          </div>
         </div>
         <p className="text-gray-500 mb-8 text-sm">
           Evidencia del uso de IA en cada etapa del SDLC — Equipo WorGenAIs · Hackathon GenAI 2026
