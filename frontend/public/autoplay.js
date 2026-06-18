@@ -287,7 +287,7 @@
     });
     btn.addEventListener('click', () => {
       const origin = window.location.origin;
-      window.open(origin + '/?demo=1', '_blank');
+      window.open(origin + '/ai-journey?startdemo=1', '_blank');
     });
     document.body.appendChild(btn);
     // fade-in con pequeño retraso para que se vea el efecto
