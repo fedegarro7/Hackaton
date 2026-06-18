@@ -52,20 +52,27 @@ function speakText(text: string, signal: AbortSignal): Promise<void> {
     utter.volume = 1;
 
     let settled = false;
+    let resumeInterval: ReturnType<typeof setInterval> | null = null;
     function settle(err?: DOMException) {
       if (settled) return;
       settled = true;
       clearTimeout(watchdog);
+      if (resumeInterval !== null) { clearInterval(resumeInterval); resumeInterval = null; }
       signal.removeEventListener('abort', onAbort);
       if (err) reject(err); else resolve();
     }
 
-    const watchdog = setTimeout(() => settle(), Math.max(8000, text.length * 90));
+    const watchdog = setTimeout(() => settle(), Math.max(20000, text.length * 200));
     const onAbort = () => {
       window.speechSynthesis.cancel();
       settle(new DOMException('abort', 'AbortError'));
     };
     signal.addEventListener('abort', onAbort, { once: true });
+
+    // Chrome pauses SpeechSynthesis after ~15 s; resume it periodically to prevent early cut-off
+    resumeInterval = setInterval(() => {
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+    }, 5000);
 
     utter.onend = () => settle();
     utter.onerror = (e) => {
@@ -109,12 +116,13 @@ function fillReactInput(el: HTMLInputElement | HTMLTextAreaElement, value: strin
   }
 }
 
-/** Polls document.body.innerText until any of the needle strings appears. */
+/** Polls document.body.textContent until any of the needle strings appears (case-insensitive). */
 async function waitForBodyText(needles: string[], signal: AbortSignal, timeout = 60000): Promise<void> {
   const start = Date.now();
   while (Date.now() - start < timeout && !signal.aborted) {
-    const body = document.body.innerText ?? '';
-    if (needles.some(n => body.includes(n))) return;
+    // Use textContent (ignores CSS text-transform) and compare case-insensitively
+    const body = (document.body.textContent ?? '').toLowerCase();
+    if (needles.some(n => body.includes(n.toLowerCase()))) return;
     await abortableDelay(600, signal);
   }
 }
@@ -234,7 +242,10 @@ const DEMO_STEPS: DemoStep[] = [
     postAction: async (ctx) => {
       // Wait for grok-4.3 to return insights before continuing
       await waitForBodyText(['Recomendaciones', 'Gaps de skills'], ctx.signal, 90000);
-      await abortableDelay(1200, ctx.signal);
+      // Scroll to make the insights content visible
+      await abortableDelay(400, ctx.signal);
+      window.scrollBy({ top: 320, behavior: 'smooth' });
+      await abortableDelay(800, ctx.signal);
     },
     pauseAfter: 400,
   },
@@ -252,6 +263,11 @@ const DEMO_STEPS: DemoStep[] = [
     route: '/talent',
     narration:
       'Este es el pool de talento. Tenemos perfiles internos y externos con filtros por skills, seniority, origen y disponibilidad. Pero lo más poderoso está justo abajo: la búsqueda en lenguaje natural.',
+    preAction: async (ctx) => {
+      // Ensure we always start this page from the top regardless of prior scroll position
+      window.scrollTo({ top: 0 });
+      await abortableDelay(200, ctx.signal);
+    },
     pauseAfter: 600,
   },
   {
@@ -281,8 +297,9 @@ const DEMO_STEPS: DemoStep[] = [
     label: 'Ingesta de CV',
     route: '/talent',
     narration:
-      'Ahora vamos a agregar un nuevo talento desde un CV. Abrí el formulario que apareció, pegá el texto de un CV en el campo de texto, ¡y la demo se va a encargar del resto automáticamente!',
+      'Bueno, acá vamos a usar una feature que me parece muy buena: la ingesta de CV con IA. Abí el formulario, y necesito pedirte un favor a vos. Si tenés a mano cualquier CV, adjuntalo. En cuanto lo cargás, yo me encargo del resto.',
     preAction: async (ctx) => {
+      window.scrollTo({ top: 0 });
       await abortableDelay(1000, ctx.signal);
       // Click the "Agregar talento" button to open the panel
       const addBtn = document.querySelector<HTMLButtonElement>('[data-demo-action="add-talent"]');
@@ -295,26 +312,30 @@ const DEMO_STEPS: DemoStep[] = [
       }
     },
     postAction: async (ctx) => {
-      // Poll until user pastes CV text (or uploads a file): "Extraer con IA" button becomes enabled
-      let extractClicked = false;
-      const deadline = Date.now() + 180000; // wait up to 3 minutes
+      // Wait until the user pastes CV text so "Extraer con IA" becomes enabled
+      const deadline = Date.now() + 180000; // up to 3 minutes
       while (Date.now() < deadline && !ctx.signal.aborted) {
-        if (!extractClicked) {
-          const extractBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
-            .find(b => b.textContent?.includes('Extraer con IA'));
-          if (extractBtn && !extractBtn.disabled) {
-            await abortableDelay(500, ctx.signal);
-            extractBtn.click();
-            extractClicked = true;
-          }
-        } else {
-          // Wait for AI to fill the name field
-          const nameInput = document.querySelector<HTMLInputElement>('input[placeholder="Ana García"]');
-          if (nameInput && nameInput.value.trim().length > 0) break;
-        }
+        const extractBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+          .find(b => b.textContent?.includes('Extraer con IA'));
+        if (extractBtn && !extractBtn.disabled) break;
         await abortableDelay(600, ctx.signal);
       }
-      await abortableDelay(1000, ctx.signal);
+      if (ctx.signal.aborted) return;
+      // Thank the user naturally before handing off to the AI
+      await speakText('¡Geniál, gracias! Ahora le dejo el trabajo a grok-4.3…', ctx.signal);
+      if (ctx.signal.aborted) return;
+      // Click "Extraer con IA"
+      const extractBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+        .find(b => b.textContent?.includes('Extraer con IA'));
+      extractBtn?.click();
+      // Wait for AI to fill the name field
+      const start = Date.now();
+      while (Date.now() - start < 60000 && !ctx.signal.aborted) {
+        const nameInput = document.querySelector<HTMLInputElement>('input[placeholder="Ana García"]');
+        if (nameInput && nameInput.value.trim().length > 0) break;
+        await abortableDelay(600, ctx.signal);
+      }
+      await abortableDelay(800, ctx.signal);
     },
     pauseAfter: 400,
   },
@@ -322,7 +343,7 @@ const DEMO_STEPS: DemoStep[] = [
     id: 'cv-thanks',
     label: 'Perfil completado',
     narration:
-      '¡Perfecto! La IA leyó el CV y completó automáticamente el nombre, el rol, el seniority y todas las skills. Sin tipear ni un campo. Así de simple. Vamos a cerrar el panel y seguimos.',
+      '¡Y listo! La IA leyó el CV y completó automáticamente el nombre, el rol, el seniority y las skills. Sin tipear ni un solo campo. Así de simple. Cerremos el formulario y seguimos.',
     postAction: async (ctx) => {
       await abortableDelay(2000, ctx.signal);
       const btns = Array.from(document.querySelectorAll<HTMLButtonElement>('button'));
