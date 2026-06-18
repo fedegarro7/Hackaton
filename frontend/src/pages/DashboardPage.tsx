@@ -127,6 +127,7 @@ export default function DashboardPage() {
             <button
               onClick={handleGenerateInsights}
               disabled={insightsLoading}
+              data-demo-action="generate-insights"
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-60 transition"
               style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
             >

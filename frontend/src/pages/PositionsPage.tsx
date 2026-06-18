@@ -113,6 +113,7 @@ export default function PositionsPage() {
           {canCreate && (
             <button
               onClick={() => setPanelOpen(true)}
+              data-demo-action="new-position"
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white hover:opacity-90 transition"
               style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
             >
@@ -371,6 +372,7 @@ function PositionFormPanel({ onClose, onSuccess, initialAiText }: { onClose: () 
                 type="button"
                 onClick={handleCheckBias}
                 disabled={biasLoading || !description.trim()}
+                data-demo-action="bias-check"
                 className="flex items-center gap-1.5 text-xs font-medium text-violet-600 hover:text-violet-800 disabled:opacity-50 transition"
                 title="Revisar lenguaje inclusivo con IA"
               >
@@ -380,6 +382,7 @@ function PositionFormPanel({ onClose, onSuccess, initialAiText }: { onClose: () 
             </div>
             <textarea value={description} onChange={e => { setDescription(e.target.value); setBias(null); }}
               rows={4} placeholder="Describí las responsabilidades y contexto del rol..."
+              data-demo-id="position-description"
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 transition resize-none" />
 
             {bias && (
