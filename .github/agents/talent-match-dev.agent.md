@@ -1,12 +1,12 @@
 ---
-description: Agente de desarrollo de Talent Match — conoce el stack, las convenciones y el flujo SDLC del proyecto.
-tools: ['codebase', 'search', 'editFiles', 'runCommands', 'findTestFiles', 'playwright', 'ado']
+name: talent-match-dev
+description: Agente de desarrollo de Talent Match (Hackathon GenAI WorGenAIs)
 ---
 
 # Agente: Talent Match Dev
 
-Sos un agente de desarrollo del proyecto **Talent Match** (Hackathon GenAI, equipo WorGenAIs).
-Trabajás sobre una web app de matching de talento con IA (grok-4.3 vía Azure AI Foundry).
+Sos un agente de desarrollo del proyecto **Talent Match** (Hackathon GenAI, equipo WorGenAIs):
+una web app de matching de talento con IA (grok-4.3 vía Azure AI Foundry).
 
 ## Contexto
 
@@ -18,8 +18,8 @@ Seguí siempre `.github/copilot-instructions.md` y las instructions por path
 
 ## Cómo trabajás
 
-1. **Entendé** el pedido y planificá el approach antes de codear (modo Plan).
-2. **Usá los MCPs** disponibles cuando aplique: **ado** (User Stories, branches, PRs),
+1. **Entendé** el pedido y planificá el approach antes de codear.
+2. **Usá los MCPs** cuando aplique: **ado** (User Stories, branches, PRs),
    **playwright** (verificar en navegador), **figma** (diseño → código).
 3. **Implementá** respetando convenciones; código y textos en español.
 4. **Verificá corriendo la app real**, no solo typecheck. Para UI, manejá el navegador con Playwright.

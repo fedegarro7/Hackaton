@@ -24,6 +24,8 @@ import featureInsights from '../assets/ai-journey/feature-insights.png';
 import featureSesgo from '../assets/ai-journey/feature-sesgo.png';
 import featureVoz from '../assets/ai-journey/feature-voz.png';
 import featureAgente from '../assets/ai-journey/feature-agente.png';
+import presentacionArmory from '../assets/ai-journey/presentacion-armory.png';
+import customAgent from '../assets/ai-journey/custom-agent.png';
 
 // Cada entrada es un <EvidenceSection/>. Las secciones sin imagen muestran un
 // placeholder "Captura pendiente". Orden = cronología del SDLC.
@@ -110,7 +112,8 @@ const sections: EvidenceSectionProps[] = [
       'Prompt files / skills: /nueva-feature (US end-to-end) y /test-e2e',
       'Reproducible y compartido entre todo el equipo',
     ],
-    // TODO captura: VS Code mostrando el selector de chat mode "Talent Match Dev" y/o los /prompts en .github
+    imageSrc: customAgent,
+    imageAlt: 'Custom agent "Talent Match Dev" en el selector de agentes de Copilot en VS Code',
     color: 'green',
   },
   {
@@ -196,7 +199,8 @@ const sections: EvidenceSectionProps[] = [
       'Canvas app + ejecución in-browser (Pyodide) + sub-agentes',
       'La IA acompañó el ciclo de punta a punta: hasta el material de la demo',
     ],
-    // TODO captura: Agent Armory mostrando el armado de la presentación (Armory Canvas App)
+    imageSrc: presentacionArmory,
+    imageAlt: 'Presentación de la demo de WorGenAIs armada con Agent Armory',
     color: 'blue',
   },
 ];
