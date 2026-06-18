@@ -1,5 +1,5 @@
 // US216: Evidencia del uso de IA durante el SDLC para el jurado del hackathon
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Play } from 'lucide-react';
 import EvidenceSection, { type EvidenceSectionProps } from '../components/shared/EvidenceSection';
 
 // Capturas de evidencia del uso de IA en el SDLC
@@ -121,16 +121,27 @@ export default function AIJourneyPage() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="p-6 sm:p-8 max-w-4xl mx-auto">
-        <div className="flex items-center gap-3 mb-2">
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center"
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+            >
+              <Sparkles size={18} className="text-white" />
+            </div>
+            <h2 className="text-2xl font-semibold text-gray-900" data-testid="ai-journey-title">
+              AI Journey
+            </h2>
+          </div>
+          <button
+            data-testid="iniciar-presentacion-btn"
+            onClick={() => window.open('/presentation.html?autoplay=1', '_blank')}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-md transition-all hover:opacity-90 active:scale-95"
             style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
           >
-            <Sparkles size={18} className="text-white" />
-          </div>
-          <h2 className="text-2xl font-semibold text-gray-900" data-testid="ai-journey-title">
-            AI Journey
-          </h2>
+            <Play size={14} className="text-white" />
+            Iniciar presentación
+          </button>
         </div>
         <p className="text-gray-500 mb-8 text-sm">
           Evidencia del uso de IA en cada etapa del SDLC — Equipo WorGenAIs · Hackathon GenAI 2026
