@@ -21,86 +21,56 @@
     {
       id: 'cover',
       label: 'Introducción',
-      // ~70 palabras → ~32 seg
       text: 'Bienvenidos a Match myTalent, equipo WorGenAIs, Hackathon GenAI 2026. Para nosotros este hackathon no se trató de meterle IA a un producto. Se trató de cambiar cómo desarrollamos. La IA fue un partner en cada etapa del ciclo de vida: análisis, diseño, desarrollo y testing. Y lo hicimos con tres piezas: los modos de Copilot, los MCPs, y un set de instructions que le dio contexto real del proyecto.',
-      pauseMs: 3200,
+      pauseMs: 1500,
     },
     {
       id: 's1',
       label: 'El Problema',
-      // ~40 palabras → ~18 seg
       text: 'El problema real no es encontrar perfiles, es decidir bien con información fragmentada. Talento invisible en silos, matching inconsistente por criterio subjetivo, y brechas que nadie detecta hasta que es demasiado tarde. El pool existe, pero no habla.',
-      pauseMs: 2800,
+      pauseMs: 1500,
     },
     {
       id: 's2',
       label: 'La Solución',
-      // ~42 palabras → ~19 seg
       text: 'Match myTalent es una capa de inteligencia sobre el pool de talento. Ingesta automática de CVs, matching explicable con score real, búsqueda conversacional en lenguaje natural, y guías de entrevista únicas por candidato, todo potenciado por Azure AI Foundry.',
-      pauseMs: 2800,
+      pauseMs: 1500,
     },
     {
       id: 's3',
       label: 'Propuesta de Valor',
-      // ~38 palabras → ~17 seg
       text: 'Tres ventajas concretas: visibilidad total del pool antes de salir a buscar afuera, recomendaciones objetivas con riesgos explicados, y velocidad real cerrando posiciones con decisiones fundamentadas en datos. El talento deja de ser invisible.',
-      pauseMs: 2800,
+      pauseMs: 1500,
     },
     {
       id: 's4',
       label: 'Flujo de Uso',
-      // ~42 palabras → ~19 seg
       text: 'Cuatro pasos conectan datos con acción: se ingesta el talento desde texto libre, se comprende el puesto en lenguaje natural, se ejecuta el matching con score y gaps, y se actúa con una guía de entrevista personalizada por inteligencia artificial.',
-      pauseMs: 2800,
+      pauseMs: 1500,
     },
     {
       id: 's5',
       label: 'AI Matching',
-      // ~43 palabras → ~20 seg
-      text: 'El matching se vuelve visible y explicable. Cada candidato llega con su score de compatibilidad, las skills que cubre, los gaps críticos y las señales de riesgo. Todo generado por Azure AI Foundry con el modelo grok cuatro punto tres en tiempo real.',
-      pauseMs: 2800,
-    },
-    {
-      id: 's6',
-      label: 'Búsqueda Conversacional',
-      // ~38 palabras → ~17 seg
-      text: 'La búsqueda conversacional permite encontrar talento describiendo lo que se necesita en lenguaje natural. La inteligencia artificial interpreta la consulta y devuelve perfiles relevantes con contexto y justificación, sin formularios ni filtros manuales.',
-      pauseMs: 2800,
-    },
-    {
-      id: 's6-agent',
-      label: 'Asistente con IA',
-      // ~43 palabras → ~20 seg
-      text: 'El asistente flotante combina búsqueda y conversación en un flujo continuo. El recruiter consulta en lenguaje libre, explora resultados y genera una guía de entrevista personalizada sin salir de la plataforma, en tiempo real con grok cuatro punto tres.',
-      pauseMs: 2800,
+      text: 'El matching se vuelve visible y explicable. Cada candidato llega con su score de compatibilidad, las skills que cubre, los gaps críticos y las señales de riesgo. Todo generado por Azure AI Foundry con el modelo grok cuatro punto tres en tiempo real. El impacto es medible: más velocidad cerrando posiciones con candidatos ya evaluados, más objetividad con scores y riesgos explicados, y mayor aprovechamiento del talento interno. La inteligencia artificial dejó de ser un feature para convertirse en partner del equipo.',
+      pauseMs: 1500,
     },
     {
       id: 's7',
       label: 'AI en el SDLC',
-      // ~80 palabras → ~36 seg  ← slide clave: instructions + Ask + Plan + Agent
       text: 'Le enseñamos el proyecto a la IA desde el día uno. Creamos un copilot-instructions.md con stack, arquitectura y convenciones, instructions por path para frontend y backend, un chat mode propio llamado Talent Match Dev, y prompt files reutilizables como nueva-feature y test-e2e. Resultado: la IA no propone código genérico, propone código que respeta nuestras decisiones. Luego el modo Ask para entender el dominio sin tocar código, el modo Plan para desglosar cada feature antes de programar, y el modo Agent para ejecutar: el agente escribía backend y frontend, con el MCP de Azure DevOps creaba la rama y abría el Pull Request. Todo el backlog se construyó así.',
-      pauseMs: 3200,
+      pauseMs: 1500,
     },
     {
       id: 's8',
       label: 'Evidencia del Proceso',
-      // ~85 palabras → ~39 seg  ← slide clave: 3 MCPs + AI Journey
       text: 'Tres MCPs que cambiaron el flujo. Con el MCP de Azure DevOps gestionamos backlog, User Stories con criterios de aceptación, ramas y Pull Requests desde el agente. Con el MCP de Figma llevamos el diseño directo a componentes React: el diseño no quedó en una imagen, viajó a código. Y acá está lo que más nos diferencia: con el MCP de Playwright, la IA verificó su propio trabajo. Manejó el navegador, probó cada feature end-to-end contra la app real, capturó evidencia. No es confío en que compila: es ver la aplicación funcionando. Esos tests quedaron como suite de regresión. Toda esta evidencia está en nuestra página de AI Journey dentro del producto.',
-      pauseMs: 3200,
+      pauseMs: 1500,
     },
     {
-      id: 's9',
-      label: 'Resultados',
-      // ~42 palabras → ~19 seg
-      text: 'El impacto es medible: más velocidad cerrando posiciones con candidatos ya evaluados, más objetividad con scores y riesgos explicados, y mayor aprovechamiento del talento interno. La inteligencia artificial dejó de ser un feature para convertirse en partner del equipo.',
-      pauseMs: 2800,
-    },
-    {
-      id: 's10',
+      id: 's10', 
       label: 'Cierre',
-      // ~52 palabras → ~24 seg  ← cierre con todos los puntos mencionados
       text: 'En resumen: modo Ask, Plan y Agent según la etapa. MCP de Azure DevOps, de Figma y de Playwright. Instructions que le dieron a la IA el contexto real del proyecto. Y un producto con inteligencia artificial embebida en runtime. El equipo WorGenAIs usó la IA en cada etapa del ciclo de vida, y claramente no necesitamos hablar para demostrarlo, nuestro producto habla por nosotros. Muchas gracias.',
-      pauseMs: 4000,
+      pauseMs: 2000,
     },
   ];
 
@@ -244,7 +214,7 @@
       const voice = pickVoice();
       const utt = new SpeechSynthesisUtterance(phonetize(text));  // audio fonético
       utt.lang = voice ? voice.lang : 'es-AR';
-      utt.rate = 1.05;
+      utt.rate = 1.15;
       utt.pitch = 1.0;
       utt.volume = 1.0;
       if (voice) utt.voice = voice;
@@ -269,7 +239,7 @@
   /* ─── Bucle principal ────────────────────────────────────────────────────── */
   async function run() {
     await loadVoices();
-    await delay(1200); // pequeño respiro inicial
+    await delay(500); // pequeño respiro inicial
 
     for (const slide of SLIDES) {
       const el = document.getElementById(slide.id);
@@ -287,10 +257,9 @@
     showBackButton();
   }
 
-  /* ─── Botón "Volver a AI Journey" ────────────────────────────────────────── */
   function showBackButton() {
     const btn = document.createElement('button');
-    btn.textContent = '← Volver a AI Journey';
+    btn.textContent = '▶ Iniciar Demo';
     Object.assign(btn.style, {
       position: 'fixed',
       bottom: '28px',
@@ -317,9 +286,8 @@
       btn.style.opacity = '1';
     });
     btn.addEventListener('click', () => {
-      // Vuelve a la app en la pestaña original si existe, sino abre
-      const origin = window.location.origin; // e.g. http://localhost:5173
-      window.open(origin + '/ai-journey', '_blank');
+      const origin = window.location.origin;
+      window.open(origin + '/?demo=1', '_blank');
     });
     document.body.appendChild(btn);
     // fade-in con pequeño retraso para que se vea el efecto

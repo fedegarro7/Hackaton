@@ -133,15 +133,17 @@ export default function AIJourneyPage() {
               AI Journey
             </h2>
           </div>
-          <button
-            data-testid="iniciar-presentacion-btn"
-            onClick={() => window.open('/presentation.html?autoplay=1', '_blank')}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-md transition-all hover:opacity-90 active:scale-95"
-            style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
-          >
-            <Play size={14} className="text-white" />
-            Iniciar presentación
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              data-testid="iniciar-presentacion-btn"
+              onClick={() => window.open('/presentation.html?autoplay=1', '_blank')}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-md transition-all hover:opacity-90 active:scale-95"
+              style={{ background: 'linear-gradient(135deg, #6D5AE6, #8B73FF)' }}
+            >
+              <Play size={14} className="text-white" />
+              Iniciar presentación
+            </button>
+          </div>
         </div>
         <p className="text-gray-500 mb-8 text-sm">
           Evidencia del uso de IA en cada etapa del SDLC — Equipo WorGenAIs · Hackathon GenAI 2026
