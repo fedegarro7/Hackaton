@@ -1,4 +1,5 @@
 // US216: Evidencia del uso de IA durante el SDLC para el jurado del hackathon
+import { useEffect } from 'react';
 import { Sparkles, Play } from 'lucide-react';
 import EvidenceSection, { type EvidenceSectionProps } from '../components/shared/EvidenceSection';
 import { useDemo } from '../components/demo/DemoContext';
@@ -226,6 +227,15 @@ const stats = [
 export default function AIJourneyPage() {
   const { demoActive, startDemo } = useDemo();
   const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('startdemo') === '1') {
+      // Limpiar el param de la URL sin recargar
+      window.history.replaceState({}, '', window.location.pathname);
+      startDemo();
+    }
+  }, [startDemo]);
 
   return (
     <div className="flex-1 overflow-y-auto">
